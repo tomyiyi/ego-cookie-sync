@@ -55,7 +55,7 @@ def main():
         if not host:
             send_message({"ok": False, "error": "remote_host not configured"})
             return
-        cred_files = cfg.get("cli_credential_files", ["~/.kaggle/kaggle.json", "~/.modelscope/credentials"])
+        cred_files = cfg.get("cli_credential_files", ["~/.kaggle/kaggle.json", "~/.modelscope/credentials/session"])
         synced, skipped = [], []
         for fp in cred_files:
             lp = os.path.expanduser(fp)
