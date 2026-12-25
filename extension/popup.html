@@ -257,6 +257,61 @@
     }
     .align-cell .k { color: #6B655B; font-size: 10px; }
     .align-cell .v { font-weight: 600; margin-top: 1px; word-break: break-all; }
+    .ver-pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #1F1D1A;
+      color: #FFFDF7;
+      margin-left: 5px;
+    }
+    .action-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 6px;
+      border: 1px solid #E0DACB;
+      background: #F7F5EC;
+      font-size: 11px;
+      margin-bottom: 9px;
+    }
+    .action-banner.run { border-color: #E7B8A8; background: #FCECE7; color: #9E3412; }
+    .action-banner.ok { border-color: #B7DEC4; background: #EAF5EE; color: #1E5A31; }
+    .action-banner.err { border-color: #E6B8B7; background: #FCECEC; color: #9E1F18; }
+    .banner-left { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 600; }
+    .banner-msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .banner-time { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; opacity: 0.75; flex-shrink: 0; }
+    .spinner {
+      width: 9px;
+      height: 9px;
+      border: 2px solid currentColor;
+      border-top-color: transparent;
+      border-radius: 50%;
+      display: inline-block;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .check-row {
+      grid-column: 1 / -1;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 2px;
+    }
+    .ck {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #EAF5EE;
+      color: #246A3B;
+      border: 1px solid #B7DEC4;
+      font-weight: 600;
+    }
+    .ck.bad { background: #FCECEC; color: #B3261E; border-color: #E6B8B7; }
     .wf-card {
       background: #F3F2E9;
       border: 1px solid #E5E1D5;
@@ -299,11 +354,19 @@
 </head>
 <body>
   <div class="header">
-    <div class="title">Local → Remote 同步</div>
+    <div class="title">Local → Remote 同步<span class="ver-pill">v2.5.0</span></div>
     <div class="head-actions">
       <span class="badge">default-profile</span>
       <button id="btn-fullscreen" class="link-btn" title="在扩展内全屏打开总表">全屏 ↗</button>
     </div>
+  </div>
+
+  <div id="action-banner" class="action-banner">
+    <div class="banner-left">
+      <span id="banner-icon">●</span>
+      <span id="banner-msg" class="banner-msg">就绪 · 等待操作</span>
+    </div>
+    <span id="banner-time" class="banner-time">--:--:--</span>
   </div>
 
   <div class="tabs">

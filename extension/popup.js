@@ -145,6 +145,10 @@
   const alignBadge = document.getElementById("align-badge");
   const alignBody = document.getElementById("align-body");
   const statusEl = document.getElementById("status");
+  const bannerEl = document.getElementById("action-banner");
+  const bannerIcon = document.getElementById("banner-icon");
+  const bannerMsg = document.getElementById("banner-msg");
+  const bannerTime = document.getElementById("banner-time");
   const pillsEl = document.getElementById("pills");
   const detailsCard = document.getElementById("details-card");
   const detailsSub = document.getElementById("details-sub");
@@ -218,9 +222,37 @@
     btnCheck.disabled = busy;
   }
 
+  function nowClock() {
+    return new Date().toTimeString().slice(0, 8);
+  }
+
+  function updateBanner(state, text, ts) {
+    const t = ts || nowClock();
+    if (bannerEl) bannerEl.className = "action-banner" + (state ? " " + state : "");
+    if (bannerIcon) {
+      if (state === "run") {
+        bannerIcon.innerHTML = '<span class="spinner"></span>';
+      } else if (state === "ok") {
+        bannerIcon.textContent = "✓";
+      } else if (state === "err") {
+        bannerIcon.textContent = "✗";
+      } else {
+        bannerIcon.textContent = "●";
+      }
+    }
+    if (bannerMsg) bannerMsg.textContent = text;
+    if (bannerTime) bannerTime.textContent = t;
+    if (state !== "run") {
+      chrome.storage.local.set({ last_banner: { state, text, ts: t } });
+    }
+  }
+
   function setStatus(text, cls) {
     statusEl.textContent = text;
     statusEl.className = "status" + (cls ? " " + cls : "");
+    if (cls === "ok") updateBanner("ok", text);
+    else if (cls === "err") updateBanner("err", text);
+    else if (text && text.includes("正在")) updateBanner("run", text);
   }
 
   function siteStatusClass(domain) {
@@ -428,11 +460,19 @@
       `<div class="align-cell"><div class="k">目标端 (Remote)</div><div class="v">${tgt.profile || "-"} (${tgt.name || "未知"})</div></div>`,
       `<div class="align-cell"><div class="k">Google 登录态</div><div class="v">${gText}</div></div>`,
       `<div class="align-cell"><div class="k">浏览器版本</div><div class="v">${vText}</div></div>`,
-      `<div class="align-cell" style="grid-column:1/-1;"><div class="k">站点差异（不泄密）</div><div class="v">源 ${src.domains || 0} / 目标 ${tgt.domains || 0} · 待新增 ${diff.only_source_count || 0} · 已对齐 ${diff.both_count || 0} · 仅目标有 ${diff.only_target_count || 0}</div></div>`
+      `<div class="check-row">` +
+        `<span class="ck ${src.name_ok ? "" : "bad"}">${src.name_ok ? "✓" : "✗"} 源端身份</span>` +
+        `<span class="ck ${tgt.name_ok ? "" : "bad"}">${tgt.name_ok ? "✓" : "✗"} 目标身份</span>` +
+        `<span class="ck ${res.google_auth_aligned ? "" : "bad"}">${res.google_auth_aligned ? "✓" : "✗"} Google 同登</span>` +
+        `<span class="ck ${res.version_major_match ? "" : "bad"}">${res.version_major_match ? "✓" : "✗"} 版本一致</span>` +
+      `</div>`,
+      `<div class="align-cell" style="grid-column:1/-1;"><div class="k">站点差异（零明文）</div><div class="v">源 ${src.domains || 0} / 目标 ${tgt.domains || 0} · 待新增 ${diff.only_source_count || 0} · 已对齐 ${diff.both_count || 0} · 仅目标有 ${diff.only_target_count || 0}</div></div>`
     ].join("");
   }
 
   async function doAlign() {
+    const origLabel = btnAlign.textContent;
+    btnAlign.textContent = "对齐核对中…";
     setBusy(true);
     setBadge("...", "#C3451C");
     pillsEl.classList.add("hidden");
@@ -443,13 +483,16 @@
       chrome.storage.local.set({ last_align: res });
       renderAlignResult(res);
       setBadge(res.aligned ? "OK" : "ERR", res.aligned ? "#246A3B" : "#B3261E");
+      btnAlign.textContent = res.aligned ? "✓ 已对齐（点击重查）" : "✗ 未对齐（点击重查）";
     } catch (err) {
-      const failObj = { aligned: false, error: err.message, issues: [err.message], checked_at: new Date().toTimeString().slice(0, 8) };
+      const failObj = { aligned: false, error: err.message, issues: [err.message], checked_at: nowClock() };
       chrome.storage.local.set({ last_align: failObj });
       renderAlignResult(failObj);
       setBadge("ERR", "#B3261E");
+      btnAlign.textContent = "✗ 检查失败（点击重试）";
     } finally {
       setBusy(false);
+      setTimeout(() => { if (!btnAlign.disabled) btnAlign.textContent = origLabel; }, 4500);
     }
   }
 
@@ -585,9 +628,12 @@
     chrome.tabs.create({ url: chrome.runtime.getURL("ledger.html") });
   });
 
-  chrome.storage.local.get(["exclude_domains", "last_align"], (res) => {
+  chrome.storage.local.get(["exclude_domains", "last_align", "last_banner"], (res) => {
     if (res && typeof res.exclude_domains === "string") {
       excludeInput.value = res.exclude_domains;
+    }
+    if (res && res.last_banner && res.last_banner.text) {
+      updateBanner(res.last_banner.state || "", res.last_banner.text, res.last_banner.ts || "--:--:--");
     }
     if (res && res.last_align && !res.last_align.pending) {
       renderAlignResult(res.last_align);
