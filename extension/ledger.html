@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Local → Remote Cookie 同步总表</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #FFFDF7;
+      color: #1F1D1A;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+      padding: 28px 32px;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      border-bottom: 2px solid #1F1D1A;
+      padding-bottom: 14px;
+      margin-bottom: 20px;
+    }
+    h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.3px; }
+    .sub { font-size: 13px; color: #5E594F; margin-top: 4px; }
+    .btn-sync {
+      background: #C3451C;
+      color: #FFFDF7;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-sync:disabled { opacity: 0.5; cursor: not-allowed; }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .kpi {
+      background: #F3F2E9;
+      border: 1px solid #E0DACB;
+      border-radius: 6px;
+      padding: 12px 14px;
+    }
+    .kpi-label { font-size: 12px; color: #5E594F; }
+    .kpi-val { font-size: 22px; font-weight: 700; margin-top: 4px; color: #1F1D1A; }
+    .kpi-val.accent { color: #C3451C; }
+    .section {
+      background: #F3F2E9;
+      border: 1px solid #E0DACB;
+      border-radius: 6px;
+      padding: 16px;
+      margin-bottom: 20px;
+    }
+    .sec-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .sec-title { font-size: 15px; font-weight: 700; }
+    input.search {
+      background: #FFFDF7;
+      border: 1px solid #D6D0C2;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 13px;
+      width: 240px;
+      color: #1F1D1A;
+    }
+    table { width: 100%; border-collapse: collapse; background: #FFFDF7; border: 1px solid #E5E1D5; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid #ECE8DC; font-size: 13px; vertical-align: top; }
+    th { background: #F7F5EC; font-weight: 600; color: #4A463E; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+    .tag { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+    .tag-ok { background: #EAF5EE; color: #246A3B; border: 1px solid #B7DEC4; }
+    .tag-warn { background: #FCECE7; color: #C3451C; border: 1px solid #F3C2B2; }
+    .tag-gray {{ background: #EFECE1; color: #5E594F; border: 1px solid #D6D0C2; }}
+    .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+    .chip { background: #F3F2E9; border: 1px solid #E0DACB; border-radius: 4px; padding: 1px 6px; font-size: 11px; font-family: ui-monospace, monospace; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Local → Remote Cookie 同步总表</h1>
+        <div class="sub">扩展原生直连 · M5 Profile 23 (default-profile) → Remote Profile 12 (DJ-Gmail)</div>
+      </div>
+      <button id="btn-sync-now" class="btn-sync">立即全量同步</button>
+    </header>
+
+    <div class="kpis">
+      <div class="kpi"><div class="kpi-label">已同步网站总数</div><div id="kpi-sites" class="kpi-val">-</div></div>
+      <div class="kpi"><div class="kpi-label">即将过期 (≤7 天)</div><div id="kpi-expiring" class="kpi-val accent">-</div></div>
+      <div class="kpi"><div class="kpi-label">累计同步次数</div><div id="kpi-runs" class="kpi-val">-</div></div>
+      <div class="kpi"><div class="kpi-label">最近同步时间</div><div id="kpi-updated" class="kpi-val" style="font-size:15px;margin-top:8px;">-</div></div>
+    </div>
+
+    <div class="section">
+      <div class="sec-head">
+        <div class="sec-title">已同步网站总表（按剩余有效期升序）</div>
+        <input id="site-search" class="search" type="text" placeholder="搜索域名，如 juejin.cn ..." />
+      </div>
+      <table>
+        <thead>
+          <tr><th>网站域名</th><th>状态</th><th>Cookie 注入</th><th>预计有效期至</th><th>剩余天数</th><th>最近同步</th><th>累计次数</th></tr>
+        </thead>
+        <tbody id="site-tbody"></tbody>
+      </table>
+    </div>
+
+    <div class="section">
+      <div class="sec-head">
+        <div class="sec-title">最近同步记录（最新 40 次）</div>
+      </div>
+      <table>
+        <thead>
+          <tr><th>同步时间</th><th>模式</th><th>站点数</th><th>注入 / 失败</th><th>耗时</th><th>涉及网站</th></tr>
+        </thead>
+        <tbody id="hist-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+  <script src="ledger.js"></script>
+</body>
+</html>

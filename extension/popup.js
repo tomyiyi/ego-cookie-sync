@@ -1,0 +1,375 @@
+(function () {
+  const HOST_NAME = "com.ego_cookie_sync";
+
+  const DEFAULT_GROUPS = [
+    {
+      id: "content",
+      name: "内容发文",
+      color: "orange",
+      sites: [
+        { name: "掘金", url: "https://juejin.cn/login", domain: "juejin.cn" },
+        { name: "知乎", url: "https://www.zhihu.com/signin", domain: "zhihu.com" },
+        { name: "B站", url: "https://passport.bilibili.com/login", domain: "bilibili.com" },
+        { name: "X", url: "https://x.com/i/flow/login", domain: "x.com" },
+        { name: "抖音创作者", url: "https://creator.douyin.com/", domain: "douyin.com" },
+        { name: "微信公众号", url: "https://mp.weixin.qq.com/", domain: "qq.com" }
+      ]
+    },
+    {
+      id: "ai",
+      name: "AI & 平台",
+      color: "blue",
+      sites: [
+        { name: "Mira", url: "https://mira.pro/", domain: "mira.pro" },
+        { name: "ChatGPT", url: "https://chatgpt.com/", domain: "chatgpt.com" },
+        { name: "GitHub", url: "https://github.com/login", domain: "github.com" },
+        { name: "Google", url: "https://accounts.google.com/", domain: "google.com" },
+        { name: "Capy", url: "https://capy.ai/", domain: "capy.ai" },
+        { name: "华为云", url: "https://auth.huaweicloud.com/", domain: "huaweicloud.com" }
+      ]
+    },
+    {
+      id: "compete",
+      name: "竞赛 & 算力",
+      color: "green",
+      sites: [
+        { name: "Kaggle", url: "https://www.kaggle.com/account/login", domain: "kaggle.com" },
+        { name: "ModelScope", url: "https://modelscope.cn/login", domain: "modelscope.cn" },
+        { name: "CrunchDAO", url: "https://hub.crunchdao.com/", domain: "crunchdao.com" },
+        { name: "Superteam", url: "https://earn.superteam.fun/", domain: "superteam.fun" }
+      ]
+    },
+    {
+      id: "creative",
+      name: "创作素材",
+      color: "purple",
+      sites: [
+        { name: "即梦", url: "https://jimeng.jianying.com/", domain: "jianying.com" },
+        { name: "可灵", url: "https://klingai.com/", domain: "klingai.com" }
+      ]
+    }
+  ];
+
+  const domainEl = document.getElementById("current-domain");
+  const btnCurrent = document.getElementById("btn-sync-current");
+  const btnAll = document.getElementById("btn-sync-all");
+  const btnCheck = document.getElementById("btn-check");
+  const btnFullscreen = document.getElementById("btn-fullscreen");
+  const statusEl = document.getElementById("status");
+  const pillsEl = document.getElementById("pills");
+  const detailsCard = document.getElementById("details-card");
+  const detailsSub = document.getElementById("details-sub");
+  const detailsList = document.getElementById("details-list");
+
+  const groupsWrap = document.getElementById("groups-wrap");
+  const addGroupSel = document.getElementById("add-group");
+  const addNameInput = document.getElementById("add-name");
+  const addUrlInput = document.getElementById("add-url");
+  const btnAddSite = document.getElementById("btn-add-site");
+  const btnOpenNeeded = document.getElementById("btn-open-needed");
+  const btnOpenAllGroups = document.getElementById("btn-open-all-groups");
+  const btnResetGroups = document.getElementById("btn-reset-groups");
+
+  const sitesSub = document.getElementById("sites-sub");
+  const sitesList = document.getElementById("sites-list");
+  const siteSearch = document.getElementById("site-search");
+  const historySub = document.getElementById("history-sub");
+  const historyList = document.getElementById("history-list");
+
+  let activeRootDomain = "";
+  let cachedSites = [];
+  let siteGroups = JSON.parse(JSON.stringify(DEFAULT_GROUPS));
+
+  const MULTI_PART_TLDS = new Set([
+    "com.cn", "net.cn", "org.cn", "gov.cn", "edu.cn",
+    "co.uk", "org.uk", "ac.uk", "co.jp", "ne.jp", "com.hk", "com.tw"
+  ]);
+
+  function extractRootDomain(urlStr) {
+    try {
+      const u = new URL(urlStr);
+      if (u.protocol !== "http:" && u.protocol !== "https:") return "";
+      const host = u.hostname.toLowerCase();
+      if (!host || host === "localhost" || /^\d+\.\d+\.\d+\.\d+$/.test(host)) return "";
+      const parts = host.split(".");
+      if (parts.length <= 2) return host;
+      const last2 = parts.slice(-2).join(".");
+      if (MULTI_PART_TLDS.has(last2) && parts.length >= 3) {
+        return parts.slice(-3).join(".");
+      }
+      return last2;
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function sendNative(payload) {
+    return new Promise((resolve, reject) => {
+      chrome.runtime.sendNativeMessage(HOST_NAME, payload, (resp) => {
+        if (chrome.runtime.lastError) {
+          reject(new Error(chrome.runtime.lastError.message));
+          return;
+        }
+        if (!resp || !resp.ok) {
+          reject(new Error((resp && resp.error) || "Native host error"));
+          return;
+        }
+        resolve(resp);
+      });
+    });
+  }
+
+  function setBusy(busy) {
+    btnCurrent.disabled = busy || !activeRootDomain;
+    btnAll.disabled = busy;
+    btnCheck.disabled = busy;
+  }
+
+  function setStatus(text, cls) {
+    statusEl.textContent = text;
+    statusEl.className = "status" + (cls ? " " + cls : "");
+  }
+
+  function siteStatusClass(domain) {
+    const found = cachedSites.find((s) => s.domain === domain);
+    if (!found) return "";
+    if (!found.session_only && found.days_left !== null && found.days_left <= 7) return "warn";
+    return "on";
+  }
+
+  async function openSitesInGroup(sites, groupTitle, groupColor) {
+    if (!sites || !sites.length) return;
+    const tabIds = [];
+    for (let i = 0; i < sites.length; i++) {
+      const tab = await chrome.tabs.create({ url: sites[i].url, active: i === 0 });
+      if (tab && tab.id) tabIds.push(tab.id);
+    }
+    if (tabIds.length && chrome.tabs.group) {
+      try {
+        const gid = await chrome.tabs.group({ tabIds });
+        if (chrome.tabGroups && chrome.tabGroups.update) {
+          await chrome.tabGroups.update(gid, { title: groupTitle, color: groupColor || "orange" });
+        }
+      } catch (_) {}
+    }
+  }
+
+  function renderGroups() {
+    addGroupSel.innerHTML = siteGroups.map((g) => `<option value="${g.id}">${g.name}</option>`).join("");
+    groupsWrap.innerHTML = siteGroups.map((g) => {
+      const okCount = g.sites.filter((s) => siteStatusClass(s.domain) === "on").length;
+      const chips = g.sites.map((s, idx) => {
+        const cls = siteStatusClass(s.domain);
+        return `<span class="gchip" title="${s.url}"><span class="dot ${cls}"></span><span>${s.name}</span><span class="del-x" data-gid="${g.id}" data-idx="${idx}">×</span></span>`;
+      }).join("");
+      return `<div class="grp-card">
+        <div class="grp-head">
+          <span class="grp-name">${g.name} (${okCount}/${g.sites.length} 已同步)</span>
+          <button class="grp-open" data-gid="${g.id}">打开本组</button>
+        </div>
+        <div class="grp-chips">${chips}</div>
+      </div>`;
+    }).join("");
+
+    groupsWrap.querySelectorAll(".grp-open").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const g = siteGroups.find((x) => x.id === btn.getAttribute("data-gid"));
+        if (g) openSitesInGroup(g.sites, g.name, g.color);
+      });
+    });
+
+    groupsWrap.querySelectorAll(".del-x").forEach((el) => {
+      el.addEventListener("click", () => {
+        const gid = el.getAttribute("data-gid");
+        const idx = parseInt(el.getAttribute("data-idx"), 10);
+        const g = siteGroups.find((x) => x.id === gid);
+        if (g && idx >= 0) {
+          g.sites.splice(idx, 1);
+          saveGroups();
+          renderGroups();
+        }
+      });
+    });
+  }
+
+  function saveGroups() {
+    chrome.storage.local.set({ site_groups: siteGroups });
+  }
+
+  function loadGroups() {
+    chrome.storage.local.get(["site_groups"], (res) => {
+      if (res && Array.isArray(res.site_groups) && res.site_groups.length) {
+        siteGroups = res.site_groups;
+      }
+      renderGroups();
+    });
+  }
+
+  function renderDetails(details) {
+    if (!details || !details.length) {
+      detailsCard.classList.add("hidden");
+      return;
+    }
+    detailsCard.classList.remove("hidden");
+    detailsSub.textContent = `共 ${details.length} 站`;
+    detailsList.innerHTML = details.map((s) => {
+      const exp = s.session_only ? "仅本次会话" : `${s.expires_str} (剩${s.days_left}天)`;
+      const cls = !s.session_only && s.days_left !== null && s.days_left <= 7 ? "warn" : "ok";
+      return `<div class="item"><span class="item-left">${s.domain} (${s.injected})</span><span class="item-right ${cls}">${exp}</span></div>`;
+    }).join("");
+  }
+
+  function renderSites(filterText) {
+    const q = (filterText || "").trim().toLowerCase();
+    const list = cachedSites.filter((s) => !q || (s.domain || "").toLowerCase().includes(q));
+    sitesSub.textContent = `${list.length} / ${cachedSites.length} 站`;
+    if (!list.length) {
+      sitesList.innerHTML = '<div class="item"><span class="item-left">暂无匹配站点</span></div>';
+      return;
+    }
+    sitesList.innerHTML = list.map((s) => {
+      const exp = s.session_only ? "仅本次会话" : `${s.expires_str} · 剩${s.days_left}天`;
+      const cls = s.session_only ? "" : (s.days_left <= 7 ? "warn" : "ok");
+      return `<div class="item"><span class="item-left">${s.domain} (${s.injected})</span><span class="item-right ${cls}">${exp}</span></div>`;
+    }).join("");
+  }
+
+  function renderHistory(history, totalRuns) {
+    historySub.textContent = `累计 ${totalRuns || 0} 次`;
+    if (!history || !history.length) {
+      historyList.innerHTML = '<div class="item"><span class="item-left">暂无同步记录</span></div>';
+      return;
+    }
+    historyList.innerHTML = history.map((h) => {
+      const modeLbl = h.mode === "current" ? "单站" : "全量";
+      const t = (h.ts || "").slice(5, 16);
+      return `<div class="item"><span class="item-left">${t} · ${modeLbl}</span><span class="item-right">${h.site_count} 站 / ${h.injected} 条</span></div>`;
+    }).join("");
+  }
+
+  async function refreshLedger() {
+    try {
+      const d = await sendNative({ action: "ledger" });
+      cachedSites = d.sites || [];
+      renderSites(siteSearch.value);
+      renderHistory(d.history || [], d.total_runs || 0);
+      renderGroups();
+    } catch (_) {}
+  }
+
+  async function doSync(mode) {
+    setBusy(true);
+    pillsEl.classList.add("hidden");
+    setStatus(mode === "current" ? `正在同步 ${activeRootDomain} ...` : "正在全量同步全部网站 ...", "");
+    try {
+      const res = await sendNative({
+        action: "sync",
+        mode,
+        domain: mode === "current" ? activeRootDomain : ""
+      });
+      const sec = ((res.elapsed_ms || 0) / 1000).toFixed(1);
+      setStatus(`已同步 ${res.injected} 条 Cookie（${res.domains} 站，耗时 ${sec}s）`, "ok");
+      renderDetails(res.site_details || []);
+      refreshLedger();
+    } catch (err) {
+      setStatus("同步失败: " + err.message, "err");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function doCheck() {
+    setBusy(true);
+    setStatus("正在检查远端状态 ...", "");
+    try {
+      const res = await sendNative({ action: "check" });
+      const sites = res.sites || {};
+      const names = ["mira", "juejin", "zhihu", "bilibili", "x"];
+      pillsEl.classList.remove("hidden");
+      pillsEl.innerHTML = names.map((n) => {
+        const on = Boolean(sites[n]);
+        return `<span class="pill ${on ? "on" : ""}">${n}: ${on ? "已登录" : "未登录"}</span>`;
+      }).join("");
+      setStatus(`黑苹果在线 ${res.online}/${res.total} 站`, "ok");
+    } catch (err) {
+      setStatus("检查失败: " + err.message, "err");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  document.querySelectorAll(".tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      const target = btn.getAttribute("data-tab");
+      document.getElementById("pane-sync").classList.toggle("hidden", target !== "sync");
+      document.getElementById("pane-groups").classList.toggle("hidden", target !== "groups");
+      document.getElementById("pane-sites").classList.toggle("hidden", target !== "sites");
+      document.getElementById("pane-history").classList.toggle("hidden", target !== "history");
+      if (target !== "sync") refreshLedger();
+    });
+  });
+
+  btnOpenNeeded.addEventListener("click", () => {
+    const needed = [];
+    siteGroups.forEach((g) => {
+      g.sites.forEach((s) => {
+        if (siteStatusClass(s.domain) !== "on") needed.push(s);
+      });
+    });
+    if (needed.length) openSitesInGroup(needed, "待登录站点", "red");
+  });
+
+  btnOpenAllGroups.addEventListener("click", async () => {
+    for (const g of siteGroups) {
+      await openSitesInGroup(g.sites, g.name, g.color);
+    }
+  });
+
+  btnAddSite.addEventListener("click", () => {
+    const gid = addGroupSel.value;
+    const name = (addNameInput.value || "").trim();
+    const url = (addUrlInput.value || "").trim();
+    const dom = extractRootDomain(url);
+    if (!name || !dom) return;
+    const g = siteGroups.find((x) => x.id === gid);
+    if (g) {
+      g.sites.push({ name, url, domain: dom });
+      saveGroups();
+      renderGroups();
+      addNameInput.value = "";
+      addUrlInput.value = "";
+    }
+  });
+
+  btnResetGroups.addEventListener("click", () => {
+    siteGroups = JSON.parse(JSON.stringify(DEFAULT_GROUPS));
+    saveGroups();
+    renderGroups();
+  });
+
+  siteSearch.addEventListener("input", () => renderSites(siteSearch.value));
+  btnCurrent.addEventListener("click", () => doSync("current"));
+  btnAll.addEventListener("click", () => doSync("all"));
+  btnCheck.addEventListener("click", doCheck);
+  btnFullscreen.addEventListener("click", () => {
+    chrome.tabs.create({ url: chrome.runtime.getURL("ledger.html") });
+  });
+
+  chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+    const tab = tabs && tabs[0];
+    activeRootDomain = tab && tab.url ? extractRootDomain(tab.url) : "";
+    if (activeRootDomain) {
+      domainEl.textContent = activeRootDomain;
+      btnCurrent.textContent = `同步 ${activeRootDomain} → Remote`;
+      btnCurrent.disabled = false;
+    } else {
+      domainEl.textContent = "非网页标签";
+      btnCurrent.disabled = true;
+    }
+  });
+
+  loadGroups();
+  refreshLedger();
+})();
