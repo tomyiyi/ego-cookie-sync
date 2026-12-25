@@ -394,36 +394,60 @@
     }
   }
 
+  function setBadge(text, color) {
+    try {
+      if (chrome.action && chrome.action.setBadgeText) {
+        chrome.action.setBadgeText({ text: text || "" });
+        if (color && chrome.action.setBadgeBackgroundColor) {
+          chrome.action.setBadgeBackgroundColor({ color });
+        }
+      }
+    } catch (_) {}
+  }
+
+  function renderAlignResult(res) {
+    if (!res) return;
+    alignCard.classList.remove("hidden");
+    const ts = res.checked_at ? ` · ${String(res.checked_at).slice(11, 16)}` : "";
+    if (res.aligned) {
+      alignBadge.textContent = "已对齐" + ts;
+      alignBadge.className = "pill on";
+      setStatus("双端工作区已对齐，可安全同步" + ts, "ok");
+    } else {
+      alignBadge.textContent = "未对齐" + ts;
+      alignBadge.className = "pill bad";
+      setStatus("对齐异常：" + ((res.issues || []).join("；") || res.error || "未知原因"), "err");
+    }
+    const src = res.source || {};
+    const tgt = res.target || {};
+    const diff = res.diff || {};
+    const gText = res.google_auth_aligned ? "双端已登录" : `源:${src.google_auth ? "有" : "无"} / 目标:${tgt.google_auth ? "有" : "无"}`;
+    const vText = res.version_major_match ? "主版本一致" : "主版本差异";
+    alignBody.innerHTML = [
+      `<div class="align-cell"><div class="k">源端 (Local)</div><div class="v">${src.profile || "-"} (${src.name || "未知"})</div></div>`,
+      `<div class="align-cell"><div class="k">目标端 (Remote)</div><div class="v">${tgt.profile || "-"} (${tgt.name || "未知"})</div></div>`,
+      `<div class="align-cell"><div class="k">Google 登录态</div><div class="v">${gText}</div></div>`,
+      `<div class="align-cell"><div class="k">浏览器版本</div><div class="v">${vText}</div></div>`,
+      `<div class="align-cell" style="grid-column:1/-1;"><div class="k">站点差异（不泄密）</div><div class="v">源 ${src.domains || 0} / 目标 ${tgt.domains || 0} · 待新增 ${diff.only_source_count || 0} · 已对齐 ${diff.both_count || 0} · 仅目标有 ${diff.only_target_count || 0}</div></div>`
+    ].join("");
+  }
+
   async function doAlign() {
     setBusy(true);
+    setBadge("...", "#C3451C");
     pillsEl.classList.add("hidden");
-    setStatus("正在核对双端工作区对齐状态 ...", "");
+    setStatus("正在核对双端工作区对齐状态（约 2 秒）...", "");
+    chrome.storage.local.set({ last_align: { pending: true, checked_at: new Date().toISOString() } });
     try {
       const res = await sendNative({ action: "align" });
-      alignCard.classList.remove("hidden");
-      if (res.aligned) {
-        alignBadge.textContent = "已对齐";
-        alignBadge.className = "pill on";
-        setStatus("双端工作区已对齐，可安全同步", "ok");
-      } else {
-        alignBadge.textContent = "未对齐";
-        alignBadge.className = "pill bad";
-        setStatus("对齐异常：" + (res.issues || []).join("；"), "err");
-      }
-      const src = res.source || {};
-      const tgt = res.target || {};
-      const diff = res.diff || {};
-      const gText = res.google_auth_aligned ? "双端已登录" : `源:${src.google_auth ? "有" : "无"} / 目标:${tgt.google_auth ? "有" : "无"}`;
-      const vText = res.version_major_match ? "主版本一致" : "主版本差异";
-      alignBody.innerHTML = [
-        `<div class="align-cell"><div class="k">源端 (Local)</div><div class="v">${src.profile || "-"} (${src.name || "未知"})</div></div>`,
-        `<div class="align-cell"><div class="k">目标端 (Remote)</div><div class="v">${tgt.profile || "-"} (${tgt.name || "未知"})</div></div>`,
-        `<div class="align-cell"><div class="k">Google 登录态</div><div class="v">${gText}</div></div>`,
-        `<div class="align-cell"><div class="k">浏览器版本</div><div class="v">${vText}</div></div>`,
-        `<div class="align-cell" style="grid-column:1/-1;"><div class="k">站点差异（不泄密）</div><div class="v">源 ${src.domains || 0} / 目标 ${tgt.domains || 0} · 待新增 ${diff.only_source_count || 0} · 已对齐 ${diff.both_count || 0} · 仅目标有 ${diff.only_target_count || 0}</div></div>`
-      ].join("");
+      chrome.storage.local.set({ last_align: res });
+      renderAlignResult(res);
+      setBadge(res.aligned ? "OK" : "ERR", res.aligned ? "#246A3B" : "#B3261E");
     } catch (err) {
-      setStatus("对齐检查失败: " + err.message, "err");
+      const failObj = { aligned: false, error: err.message, issues: [err.message], checked_at: new Date().toTimeString().slice(0, 8) };
+      chrome.storage.local.set({ last_align: failObj });
+      renderAlignResult(failObj);
+      setBadge("ERR", "#B3261E");
     } finally {
       setBusy(false);
     }
@@ -561,9 +585,12 @@
     chrome.tabs.create({ url: chrome.runtime.getURL("ledger.html") });
   });
 
-  chrome.storage.local.get(["exclude_domains"], (res) => {
+  chrome.storage.local.get(["exclude_domains", "last_align"], (res) => {
     if (res && typeof res.exclude_domains === "string") {
       excludeInput.value = res.exclude_domains;
+    }
+    if (res && res.last_align && !res.last_align.pending) {
+      renderAlignResult(res.last_align);
     }
   });
 
