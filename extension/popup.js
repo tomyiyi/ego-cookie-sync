@@ -161,6 +161,7 @@
 
   const workflowsWrap = document.getElementById("workflows-wrap");
   const wfStatusEl = document.getElementById("wf-status");
+  const btnSyncCli = document.getElementById("btn-sync-cli");
   const sitesSub = document.getElementById("sites-sub");
   const sitesList = document.getElementById("sites-list");
   const siteSearch = document.getElementById("site-search");
@@ -521,6 +522,32 @@
     saveGroups();
     renderGroups();
   });
+
+  if (btnSyncCli) {
+    btnSyncCli.addEventListener("click", async () => {
+      btnSyncCli.disabled = true;
+      if (wfStatusEl) {
+        wfStatusEl.className = "status";
+        wfStatusEl.textContent = "正在安全同步 0600 凭据与非敏感台账 ...";
+      }
+      try {
+        const res = await sendNative({ action: "sync_cli" });
+        const sc = (res.synced || []).length;
+        const mc = (res.mirrored_shared || res.mirrored_3tb || []).length;
+        if (wfStatusEl) {
+          wfStatusEl.className = "status ok";
+          wfStatusEl.textContent = `已同步 ${sc} 份 0600 凭据 · 镜像 ${mc} 份台账`;
+        }
+      } catch (err) {
+        if (wfStatusEl) {
+          wfStatusEl.className = "status err";
+          wfStatusEl.textContent = "同步失败: " + err.message;
+        }
+      } finally {
+        btnSyncCli.disabled = false;
+      }
+    });
+  }
 
   siteSearch.addEventListener("input", () => renderSites(siteSearch.value));
   excludeInput.addEventListener("change", () => {

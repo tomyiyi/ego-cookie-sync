@@ -6,7 +6,9 @@ import struct
 import subprocess
 import sys
 
+CONFIG_PATH = os.path.expanduser("~/.config/ego-cookie-sync/config.json")
 LEDGER_PATH = os.path.expanduser("~/.local/share/ego-cookie-sync/sync_ledger.json")
+WORKFLOWS_PATH = os.path.expanduser("~/.local/share/ego-cookie-sync/workflows.json")
 SYNC_BIN = os.path.expanduser("~/.local/bin/ego_sync_cookies.py")
 DOMAIN_RE = re.compile(r"^[a-zA-Z0-9.-]+$")
 
@@ -46,6 +48,42 @@ def main():
             "sites": sites,
             "history": d.get("history", [])[:40],
         })
+        return
+    if action == "sync_cli":
+        cfg = json.load(open(CONFIG_PATH)) if os.path.exists(CONFIG_PATH) else {}
+        host = cfg.get("remote_host", "")
+        if not host:
+            send_message({"ok": False, "error": "remote_host not configured"})
+            return
+        cred_files = cfg.get("cli_credential_files", ["~/.kaggle/kaggle.json", "~/.modelscope/credentials"])
+        synced, skipped = [], []
+        for fp in cred_files:
+            lp = os.path.expanduser(fp)
+            if not os.path.exists(lp):
+                skipped.append(fp)
+                continue
+            remote_cmd = (
+                f"python3 -c 'import os, pathlib, sys; "
+                f"p = pathlib.Path(os.path.expanduser({fp!r})); "
+                f"p.parent.mkdir(parents=True, exist_ok=True); "
+                f"tmp = p.with_suffix(p.suffix + \".tmp\"); "
+                f"tmp.write_bytes(sys.stdin.buffer.read()); "
+                f"os.chmod(tmp, 0o600); os.replace(tmp, p)'"
+            )
+            proc = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", host, remote_cmd], input=open(lp, "rb").read(), capture_output=True, timeout=20)
+            (synced if proc.returncode == 0 else skipped).append(fp)
+        mirrored = []
+        shared_dir = cfg.get("remote_shared_meta_dir", "")
+        if shared_dir:
+            for local_meta, name in [(WORKFLOWS_PATH, "workflows.json"), (LEDGER_PATH, "sync_ledger.json")]:
+                if not os.path.exists(local_meta):
+                    continue
+                remote_meta = shared_dir.rstrip("/") + "/" + name
+                rcmd = f"python3 -c 'import pathlib, sys; p = pathlib.Path({remote_meta!r}); p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(sys.stdin.buffer.read())'"
+                proc = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", host, rcmd], input=open(local_meta, "rb").read(), capture_output=True, timeout=20)
+                if proc.returncode == 0:
+                    mirrored.append(name)
+        send_message({"ok": True, "synced": synced, "skipped": skipped, "mirrored_shared": mirrored})
         return
     if action == "align":
         proc = subprocess.run(["python3", SYNC_BIN, "--align-check", "--json"], capture_output=True, text=True, timeout=45)
