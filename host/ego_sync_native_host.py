@@ -63,12 +63,13 @@ def main():
                 skipped.append(fp)
                 continue
             remote_cmd = (
-                f"python3 -c 'import os, pathlib, sys; "
-                f"p = pathlib.Path(os.path.expanduser({fp!r})); "
-                f"p.parent.mkdir(parents=True, exist_ok=True); "
-                f"tmp = p.with_suffix(p.suffix + \".tmp\"); "
-                f"tmp.write_bytes(sys.stdin.buffer.read()); "
-                f"os.chmod(tmp, 0o600); os.replace(tmp, p)'"
+                "python3 -c 'import os, pathlib, sys; "
+                "p = pathlib.Path(os.path.expanduser(sys.argv[1])); "
+                "p.parent.mkdir(parents=True, exist_ok=True); "
+                "tmp = p.with_name(p.name + \".tmp\"); "
+                "tmp.write_bytes(sys.stdin.buffer.read()); "
+                "os.chmod(tmp, 0o600); os.replace(tmp, p)' "
+                + fp
             )
             proc = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", host, remote_cmd], input=open(lp, "rb").read(), capture_output=True, timeout=20)
             (synced if proc.returncode == 0 else skipped).append(fp)
@@ -79,7 +80,13 @@ def main():
                 if not os.path.exists(local_meta):
                     continue
                 remote_meta = shared_dir.rstrip("/") + "/" + name
-                rcmd = f"python3 -c 'import pathlib, sys; p = pathlib.Path({remote_meta!r}); p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(sys.stdin.buffer.read())'"
+                rcmd = (
+                    "python3 -c 'import pathlib, sys; "
+                    "p = pathlib.Path(sys.argv[1]); "
+                    "p.parent.mkdir(parents=True, exist_ok=True); "
+                    "p.write_bytes(sys.stdin.buffer.read())' "
+                    + remote_meta
+                )
                 proc = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", host, rcmd], input=open(local_meta, "rb").read(), capture_output=True, timeout=20)
                 if proc.returncode == 0:
                     mirrored.append(name)
