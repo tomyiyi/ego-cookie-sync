@@ -50,6 +50,90 @@
     }
   ];
 
+  const DEFAULT_WORKFLOWS = [
+    {
+      name: "Kaggle",
+      domain: "kaggle.com",
+      mode: "API + MCP",
+      modeCls: "api",
+      repo: "Dishant27/kaggle-MCP",
+      desc: "竞赛提交/数据集下载优先走 kaggle CLI API 或 MCP",
+      snippet: '{\n  "kaggle": {\n    "command": "npx",\n    "args": ["-y", "kaggle-mcp-server"]\n  }\n}'
+    },
+    {
+      name: "ModelScope",
+      domain: "modelscope.cn",
+      mode: "API + MCP",
+      modeCls: "api",
+      repo: "modelscope/modelscope",
+      desc: "模型/数据集与 FunASR MCP 优先走官方 Token API",
+      snippet: "pip install -U modelscope"
+    },
+    {
+      name: "可灵 Kling",
+      domain: "klingai.com",
+      mode: "API + MCP",
+      modeCls: "api",
+      repo: "mcp-kling",
+      desc: "文生视频/图生视频优先走 AK/SK API 或 mcp-kling",
+      snippet: '{\n  "kling": {\n    "command": "npx",\n    "args": ["-y", "mcp-kling"],\n    "env": {\n      "KLING_ACCESS_KEY": "<AK>",\n      "KLING_SECRET_KEY": "<SK>"\n    }\n  }\n}'
+    },
+    {
+      name: "CrunchDAO",
+      domain: "crunchdao.com",
+      mode: "API",
+      modeCls: "api",
+      repo: "crunchdao/crunch-cli",
+      desc: "每周提交与验证流水线优先走 crunch-cli API",
+      snippet: "pip install -U crunch-cli"
+    },
+    {
+      name: "GitHub",
+      domain: "github.com",
+      mode: "CLI + API",
+      modeCls: "api",
+      repo: "cli/cli",
+      desc: "仓库/PR/Release 统一走已鉴权的 gh CLI",
+      snippet: "gh auth status"
+    },
+    {
+      name: "掘金 Juejin",
+      domain: "juejin.cn",
+      mode: "MCP",
+      modeCls: "mcp",
+      repo: "ztxtxwd/juejin-mcp-server",
+      desc: "检索分析走 juejin-mcp-server，自动发文参考 unomcp/JueJin-MCP",
+      snippet: '{\n  "juejin-mcp": {\n    "type": "http",\n    "url": "http://localhost:10086/mcp"\n  }\n}'
+    },
+    {
+      name: "知乎 Zhihu",
+      domain: "zhihu.com",
+      mode: "MCP",
+      modeCls: "mcp",
+      repo: "alizeeblack-code/zhihu-mcp",
+      desc: "问答抓取/发文走 Playwright 持久化登录态 MCP",
+      snippet: '{\n  "zhihu-mcp": {\n    "command": "python3",\n    "args": ["mcp_server.py"],\n    "env": { "HEADLESS": "true" }\n  }\n}'
+    },
+    {
+      name: "B站 Bilibili",
+      domain: "bilibili.com",
+      mode: "MCP",
+      modeCls: "mcp",
+      repo: "masx200/bilibili-mcp-server",
+      desc: "搜索/弹幕/视频分析走 MCP，注入 SESSDATA 降风控",
+      snippet: '{\n  "bilibili": {\n    "command": "uv",\n    "args": ["run", "bilibili.py"]\n  }\n}'
+    },
+    {
+      name: "X / Web Apps",
+      domain: "x.com",
+      mode: "Cookie+CDP",
+      modeCls: "",
+      repo: "ego-cookie-sync",
+      desc: "无稳定公开写 API，统一通过本扩展单向同步 + CDP 巡检",
+      snippet: "python3 ego_sync_cookies.py --strict-align --json"
+    }
+  ];
+
   const domainEl = document.getElementById("current-domain");
   const btnAlign = document.getElementById("btn-align");
   const btnCurrent = document.getElementById("btn-sync-current");
@@ -75,6 +159,8 @@
   const btnOpenAllGroups = document.getElementById("btn-open-all-groups");
   const btnResetGroups = document.getElementById("btn-reset-groups");
 
+  const workflowsWrap = document.getElementById("workflows-wrap");
+  const wfStatusEl = document.getElementById("wf-status");
   const sitesSub = document.getElementById("sites-sub");
   const sitesList = document.getElementById("sites-list");
   const siteSearch = document.getElementById("site-search");
@@ -253,6 +339,47 @@
     }).join("");
   }
 
+  function renderWorkflows() {
+    if (!workflowsWrap) return;
+    workflowsWrap.innerHTML = DEFAULT_WORKFLOWS.map((w, i) => {
+      const cls = siteStatusClass(w.domain);
+      const stateLbl = cls === "on" ? "已同步" : (cls === "warn" ? "快过期" : "未同步");
+      return `<div class="wf-card">
+        <div class="wf-head">
+          <span class="wf-name"><span class="dot ${cls}"></span>${w.name}</span>
+          <span class="wf-mode ${w.modeCls}">${w.mode} · ${stateLbl}</span>
+        </div>
+        <div class="wf-desc">${w.desc} · <code>${w.repo}</code></div>
+        <div class="wf-actions">
+          <button class="wf-btn" data-copy-wf="${i}">复制配置/命令</button>
+          <button class="wf-btn" data-open-wf="${i}">打开 GitHub</button>
+        </div>
+      </div>`;
+    }).join("");
+
+    workflowsWrap.querySelectorAll("[data-copy-wf]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const w = DEFAULT_WORKFLOWS[parseInt(btn.getAttribute("data-copy-wf"), 10)];
+        if (!w) return;
+        try {
+          await navigator.clipboard.writeText(w.snippet);
+          if (wfStatusEl) wfStatusEl.textContent = `已复制 ${w.name} 配置/命令到剪贴板`;
+        } catch (_) {
+          if (wfStatusEl) wfStatusEl.textContent = "复制失败，请手动查看仓库";
+        }
+      });
+    });
+
+    workflowsWrap.querySelectorAll("[data-open-wf]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const w = DEFAULT_WORKFLOWS[parseInt(btn.getAttribute("data-open-wf"), 10)];
+        if (w && w.repo && w.repo !== "ego-cookie-sync" && w.repo !== "mcp-kling") {
+          chrome.tabs.create({ url: `https://github.com/${w.repo}` });
+        }
+      });
+    });
+  }
+
   async function refreshLedger() {
     try {
       const d = await sendNative({ action: "ledger" });
@@ -260,7 +387,10 @@
       renderSites(siteSearch.value);
       renderHistory(d.history || [], d.total_runs || 0);
       renderGroups();
-    } catch (_) {}
+      renderWorkflows();
+    } catch (_) {
+      renderWorkflows();
+    }
   }
 
   async function doAlign() {
@@ -347,6 +477,7 @@
       const target = btn.getAttribute("data-tab");
       document.getElementById("pane-sync").classList.toggle("hidden", target !== "sync");
       document.getElementById("pane-groups").classList.toggle("hidden", target !== "groups");
+      document.getElementById("pane-workflows").classList.toggle("hidden", target !== "workflows");
       document.getElementById("pane-sites").classList.toggle("hidden", target !== "sites");
       document.getElementById("pane-history").classList.toggle("hidden", target !== "history");
       if (target !== "sync") refreshLedger();

@@ -45,8 +45,8 @@
     .link-btn:hover { background: #F3F2E9; }
     .tabs {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 5px;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4px;
       margin-bottom: 10px;
     }
     .tab {
@@ -257,6 +257,43 @@
     }
     .align-cell .k { color: #6B655B; font-size: 10px; }
     .align-cell .v { font-weight: 600; margin-top: 1px; word-break: break-all; }
+    .wf-card {
+      background: #F3F2E9;
+      border: 1px solid #E5E1D5;
+      border-radius: 6px;
+      padding: 8px 10px;
+      margin-bottom: 7px;
+    }
+    .wf-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    .wf-name { font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 5px; }
+    .wf-mode {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+      background: #FFFDF7;
+      border: 1px solid #D6D0C2;
+      color: #4A463E;
+    }
+    .wf-mode.api { background: #EAF5EE; border-color: #B7DEC4; color: #246A3B; }
+    .wf-mode.mcp { background: #EEF2FA; border-color: #C4D2EE; color: #2B4C8C; }
+    .wf-desc { font-size: 11px; color: #5E594F; margin-bottom: 5px; }
+    .wf-actions { display: flex; gap: 5px; }
+    .wf-btn {
+      font-size: 10px;
+      padding: 3px 7px;
+      border-radius: 4px;
+      border: 1px solid #D6D0C2;
+      background: #FFFDF7;
+      color: #1F1D1A;
+      cursor: pointer;
+    }
+    .wf-btn:hover { background: #EFECE1; }
     .hidden { display: none; }
   </style>
 </head>
@@ -272,6 +309,7 @@
   <div class="tabs">
     <button class="tab active" data-tab="sync">同步</button>
     <button class="tab" data-tab="groups">分组</button>
+    <button class="tab" data-tab="workflows">工作流</button>
     <button class="tab" data-tab="sites">总表</button>
     <button class="tab" data-tab="history">记录</button>
   </div>
@@ -329,6 +367,11 @@
         <button id="btn-add-site" class="btn-sm full">添加到分组</button>
       </div>
     </div>
+  </div>
+
+  <div id="pane-workflows" class="hidden">
+    <div id="wf-status" class="status" style="margin-bottom:8px;">优先 API，次选 MCP，最后走 Cookie+CDP</div>
+    <div id="workflows-wrap"></div>
   </div>
 
   <div id="pane-sites" class="hidden">
