@@ -216,6 +216,47 @@
       color: #6B655B;
     }
     .pill.on { border-color: #246A3B; background: #EAF5EE; color: #246A3B; font-weight: 600; }
+    .pill.bad { border-color: #B3261E; background: #FCECEC; color: #B3261E; font-weight: 600; }
+    .btn-align {
+      background: #FFFDF7;
+      color: #246A3B;
+      border-color: #B7DEC4;
+      margin-bottom: 7px;
+    }
+    .btn-align:hover:not(:disabled) { background: #EAF5EE; }
+    .exclude-row {
+      margin-top: 7px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: #5E594F;
+    }
+    .exclude-row input {
+      flex: 1;
+      background: #FFFDF7;
+      border: 1px solid #D6D0C2;
+      border-radius: 4px;
+      padding: 4px 7px;
+      font-size: 11px;
+      color: #1F1D1A;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .align-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      font-size: 11px;
+      margin-top: 4px;
+    }
+    .align-cell {
+      background: #FFFDF7;
+      border: 1px solid #E0DACB;
+      border-radius: 4px;
+      padding: 5px 7px;
+    }
+    .align-cell .k { color: #6B655B; font-size: 10px; }
+    .align-cell .v { font-weight: 600; margin-top: 1px; word-break: break-all; }
     .hidden { display: none; }
   </style>
 </head>
@@ -241,12 +282,24 @@
         <span>当前站点</span>
         <span id="current-domain" class="domain-name">识别中...</span>
       </div>
+      <button id="btn-align" class="act btn-align">对齐双端工作区（同步前预检）</button>
       <button id="btn-sync-current" class="act btn-primary" disabled>同步当前网站 → Remote</button>
       <button id="btn-sync-all" class="act btn-secondary">全量同步全部网站 → Remote</button>
       <button id="btn-check" class="act btn-ghost">检查远端状态</button>
+      <div class="exclude-row">
+        <span>排除域名</span>
+        <input id="exclude-domains" type="text" placeholder="如 localhost,bank.com" />
+      </div>
     </div>
 
     <div id="status" class="status">就绪（原生直连 · 无端口）</div>
+    <div id="align-card" class="card hidden">
+      <div class="card-title">
+        <span>双端工作区对齐结果</span>
+        <span id="align-badge" class="pill">-</span>
+      </div>
+      <div id="align-body" class="align-grid"></div>
+    </div>
     <div id="pills" class="pills hidden"></div>
 
     <div id="details-card" class="card hidden">

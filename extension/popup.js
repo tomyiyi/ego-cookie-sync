@@ -51,10 +51,15 @@
   ];
 
   const domainEl = document.getElementById("current-domain");
+  const btnAlign = document.getElementById("btn-align");
   const btnCurrent = document.getElementById("btn-sync-current");
   const btnAll = document.getElementById("btn-sync-all");
   const btnCheck = document.getElementById("btn-check");
   const btnFullscreen = document.getElementById("btn-fullscreen");
+  const excludeInput = document.getElementById("exclude-domains");
+  const alignCard = document.getElementById("align-card");
+  const alignBadge = document.getElementById("align-badge");
+  const alignBody = document.getElementById("align-body");
   const statusEl = document.getElementById("status");
   const pillsEl = document.getElementById("pills");
   const detailsCard = document.getElementById("details-card");
@@ -120,6 +125,7 @@
   }
 
   function setBusy(busy) {
+    btnAlign.disabled = busy;
     btnCurrent.disabled = busy || !activeRootDomain;
     btnAll.disabled = busy;
     btnCheck.disabled = busy;
@@ -257,6 +263,41 @@
     } catch (_) {}
   }
 
+  async function doAlign() {
+    setBusy(true);
+    pillsEl.classList.add("hidden");
+    setStatus("正在核对双端工作区对齐状态 ...", "");
+    try {
+      const res = await sendNative({ action: "align" });
+      alignCard.classList.remove("hidden");
+      if (res.aligned) {
+        alignBadge.textContent = "已对齐";
+        alignBadge.className = "pill on";
+        setStatus("双端工作区已对齐，可安全同步", "ok");
+      } else {
+        alignBadge.textContent = "未对齐";
+        alignBadge.className = "pill bad";
+        setStatus("对齐异常：" + (res.issues || []).join("；"), "err");
+      }
+      const src = res.source || {};
+      const tgt = res.target || {};
+      const diff = res.diff || {};
+      const gText = res.google_auth_aligned ? "双端已登录" : `源:${src.google_auth ? "有" : "无"} / 目标:${tgt.google_auth ? "有" : "无"}`;
+      const vText = res.version_major_match ? "主版本一致" : "主版本差异";
+      alignBody.innerHTML = [
+        `<div class="align-cell"><div class="k">源端 (Local)</div><div class="v">${src.profile || "-"} (${src.name || "未知"})</div></div>`,
+        `<div class="align-cell"><div class="k">目标端 (Remote)</div><div class="v">${tgt.profile || "-"} (${tgt.name || "未知"})</div></div>`,
+        `<div class="align-cell"><div class="k">Google 登录态</div><div class="v">${gText}</div></div>`,
+        `<div class="align-cell"><div class="k">浏览器版本</div><div class="v">${vText}</div></div>`,
+        `<div class="align-cell" style="grid-column:1/-1;"><div class="k">站点差异（不泄密）</div><div class="v">源 ${src.domains || 0} / 目标 ${tgt.domains || 0} · 待新增 ${diff.only_source_count || 0} · 已对齐 ${diff.both_count || 0} · 仅目标有 ${diff.only_target_count || 0}</div></div>`
+      ].join("");
+    } catch (err) {
+      setStatus("对齐检查失败: " + err.message, "err");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function doSync(mode) {
     setBusy(true);
     pillsEl.classList.add("hidden");
@@ -265,7 +306,8 @@
       const res = await sendNative({
         action: "sync",
         mode,
-        domain: mode === "current" ? activeRootDomain : ""
+        domain: mode === "current" ? activeRootDomain : "",
+        exclude: (excludeInput.value || "").trim()
       });
       const sec = ((res.elapsed_ms || 0) / 1000).toFixed(1);
       setStatus(`已同步 ${res.injected} 条 Cookie（${res.domains} 站，耗时 ${sec}s）`, "ok");
@@ -350,11 +392,21 @@
   });
 
   siteSearch.addEventListener("input", () => renderSites(siteSearch.value));
+  excludeInput.addEventListener("change", () => {
+    chrome.storage.local.set({ exclude_domains: (excludeInput.value || "").trim() });
+  });
+  btnAlign.addEventListener("click", doAlign);
   btnCurrent.addEventListener("click", () => doSync("current"));
   btnAll.addEventListener("click", () => doSync("all"));
   btnCheck.addEventListener("click", doCheck);
   btnFullscreen.addEventListener("click", () => {
     chrome.tabs.create({ url: chrome.runtime.getURL("ledger.html") });
+  });
+
+  chrome.storage.local.get(["exclude_domains"], (res) => {
+    if (res && typeof res.exclude_domains === "string") {
+      excludeInput.value = res.exclude_domains;
+    }
   });
 
   chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {

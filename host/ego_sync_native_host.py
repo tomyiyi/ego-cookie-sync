@@ -47,14 +47,24 @@ def main():
             "history": d.get("history", [])[:40],
         })
         return
+    if action == "align":
+        proc = subprocess.run(["python3", SYNC_BIN, "--align-check", "--json"], capture_output=True, text=True, timeout=45)
+        line = (proc.stdout or "").strip().splitlines()[-1] if proc.stdout else ""
+        send_message(json.loads(line) if line else {"ok": False, "error": proc.stderr.strip()})
+        return
     if action == "sync":
-        cmd = ["python3", SYNC_BIN, "--json"]
+        cmd = ["python3", SYNC_BIN, "--json", "--strict-align"]
         if req.get("mode") == "current":
             dom = (req.get("domain") or "").strip().lower()
             if not dom or not DOMAIN_RE.match(dom):
                 send_message({"ok": False, "error": "Invalid domain"})
                 return
             cmd.extend(["--domains", dom])
+        exclude = (req.get("exclude") or "").strip().lower()
+        if exclude:
+            parts = [p.strip() for p in exclude.split(",") if p.strip() and DOMAIN_RE.match(p.strip())]
+            if parts:
+                cmd.extend(["--exclude", ",".join(parts)])
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
         line = (proc.stdout or "").strip().splitlines()[-1] if proc.stdout else ""
         send_message(json.loads(line) if line else {"ok": False, "error": proc.stderr.strip()})

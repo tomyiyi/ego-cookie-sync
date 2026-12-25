@@ -1,0 +1,14 @@
+{
+  "remote_host": "user@remote-host",
+  "source_profile": "Default",
+  "source_profile_name": "Work",
+  "target_profile": "Default",
+  "target_profile_name": "Work",
+  "browser_bin": "/Applications/ego lite.app/Contents/MacOS/ego lite",
+  "local_state_path": "~/Library/Application Support/Citro Labs/ego lite/Local State",
+  "remote_local_state_path": "~/Library/Application Support/Citro Labs/ego lite/Local State",
+  "cdp_port": 9444,
+  "exclude_domains": ["localhost", "127.0.0.1"],
+  "remote_receive_cmd": "~/.local/bin/ego_cookie_receive.py",
+  "remote_ensure_cmd": "~/.local/bin/ego_cdp_ensure.sh"
+}
