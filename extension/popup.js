@@ -139,6 +139,7 @@
   const btnCurrent = document.getElementById("btn-sync-current");
   const btnAll = document.getElementById("btn-sync-all");
   const btnCheck = document.getElementById("btn-check");
+  const btnSidePanel = document.getElementById("btn-sidepanel");
   const btnFullscreen = document.getElementById("btn-fullscreen");
   const excludeInput = document.getElementById("exclude-domains");
   const alignCard = document.getElementById("align-card");
@@ -164,6 +165,8 @@
   const btnAddSite = document.getElementById("btn-add-site");
   const btnOpenNeeded = document.getElementById("btn-open-needed");
   const btnOpenAllGroups = document.getElementById("btn-open-all-groups");
+  const btnExportGroups = document.getElementById("btn-export-groups");
+  const btnImportGroups = document.getElementById("btn-import-groups");
   const btnResetGroups = document.getElementById("btn-reset-groups");
 
   const workflowsWrap = document.getElementById("workflows-wrap");
@@ -662,11 +665,54 @@
     }
   });
 
+  if (btnExportGroups) {
+    btnExportGroups.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(JSON.stringify(siteGroups, null, 2));
+        updateBanner("ok", "已复制分组 JSON 到剪贴板");
+      } catch (_) {
+        updateBanner("err", "导出失败，请检查剪贴板权限");
+      }
+    });
+  }
+
+  if (btnImportGroups) {
+    btnImportGroups.addEventListener("click", async () => {
+      try {
+        const raw = await navigator.clipboard.readText();
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed) || !parsed.length) throw new Error("格式无效");
+        siteGroups = parsed;
+        saveGroups();
+        renderGroups();
+        updateBanner("ok", `已导入 ${parsed.length} 个分组`);
+      } catch (err) {
+        updateBanner("err", "导入失败：先复制合法分组 JSON");
+      }
+    });
+  }
+
   btnResetGroups.addEventListener("click", () => {
     siteGroups = JSON.parse(JSON.stringify(DEFAULT_GROUPS));
     saveGroups();
     renderGroups();
   });
+
+  if (btnSidePanel) {
+    btnSidePanel.addEventListener("click", async () => {
+      try {
+        if (chrome.sidePanel && chrome.sidePanel.open) {
+          const win = await chrome.windows.getCurrent();
+          await chrome.sidePanel.open({ windowId: win.id });
+          window.close();
+        } else {
+          updateBanner("err", "当前浏览器不支持侧边栏 API");
+        }
+      } catch (err) {
+        updateBanner("err", "打开侧边栏失败: " + err.message);
+      }
+    });
+  }
 
   if (btnSyncCli) {
     btnSyncCli.addEventListener("click", async () => {

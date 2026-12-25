@@ -354,9 +354,10 @@
 </head>
 <body>
   <div class="header">
-    <div class="title">Local → Remote 同步<span class="ver-pill">v2.6.1</span></div>
+    <div class="title">Local → Remote 同步<span class="ver-pill">v2.7.0</span></div>
     <div class="head-actions">
       <span class="badge">default-profile</span>
+      <button id="btn-sidepanel" class="link-btn" title="常驻右侧侧边栏">侧栏</button>
       <button id="btn-fullscreen" class="link-btn" title="在扩展内全屏打开总表">全屏 ↗</button>
     </div>
   </div>
@@ -429,7 +430,11 @@
     <div class="card" style="margin-bottom:0;">
       <div class="card-title">
         <span>添加站点到分组</span>
-        <button id="btn-reset-groups" class="link-btn" style="font-size:10px;">恢复默认</button>
+        <span>
+          <button id="btn-export-groups" class="link-btn" style="font-size:10px;">导出</button>
+          <button id="btn-import-groups" class="link-btn" style="font-size:10px;">导入</button>
+          <button id="btn-reset-groups" class="link-btn" style="font-size:10px;">重置</button>
+        </span>
       </div>
       <div class="add-form">
         <select id="add-group"></select>
