@@ -145,6 +145,9 @@
   const alignBadge = document.getElementById("align-badge");
   const alignBody = document.getElementById("align-body");
   const statusEl = document.getElementById("status");
+  const openTabsSub = document.getElementById("open-tabs-sub");
+  const openTabsList = document.getElementById("open-tabs-list");
+  const btnSyncSelected = document.getElementById("btn-sync-selected");
   const bannerEl = document.getElementById("action-banner");
   const bannerIcon = document.getElementById("banner-icon");
   const bannerMsg = document.getElementById("banner-msg");
@@ -174,6 +177,8 @@
 
   let activeRootDomain = "";
   let cachedSites = [];
+  let openDomains = [];
+  let selectedDomains = new Set();
   let siteGroups = JSON.parse(JSON.stringify(DEFAULT_GROUPS));
 
   const MULTI_PART_TLDS = new Set([
@@ -220,6 +225,7 @@
     btnCurrent.disabled = busy || !activeRootDomain;
     btnAll.disabled = busy;
     btnCheck.disabled = busy;
+    if (btnSyncSelected) btnSyncSelected.disabled = busy || selectedDomains.size === 0;
   }
 
   function nowClock() {
@@ -413,6 +419,66 @@
     });
   }
 
+  function updateSelectedBtn() {
+    if (!btnSyncSelected) return;
+    const n = selectedDomains.size;
+    btnSyncSelected.textContent = n > 0 ? `同步已勾选标签 (${n} 站) → Remote` : "请先勾选要同步的标签";
+    btnSyncSelected.disabled = n === 0;
+  }
+
+  function renderOpenTabs() {
+    if (!openTabsList || !openTabsSub) return;
+    openTabsSub.textContent = `${openDomains.length} 站`;
+    if (!openDomains.length) {
+      openTabsList.innerHTML = '<div class="item"><span class="item-left">当前窗口暂无可同步的网页标签</span></div>';
+      updateSelectedBtn();
+      return;
+    }
+    openTabsList.innerHTML = openDomains.map((dom) => {
+      const found = cachedSites.find((s) => s.domain === dom);
+      const cls = !found ? "" : ((!found.session_only && found.days_left !== null && found.days_left <= 7) ? "warn" : "on");
+      const badgeTxt = !found ? "未同步" : (found.session_only ? "会话" : `已同步 · 剩${found.days_left}天`);
+      const badgeCls = !found ? "" : (cls === "warn" ? "warn" : "ok");
+      const checked = selectedDomains.has(dom) ? "checked" : "";
+      return `<label class="item" style="cursor:pointer;gap:6px;">
+        <span style="display:flex;align-items:center;gap:6px;min-width:0;">
+          <input type="checkbox" class="ot-chk" data-dom="${dom}" ${checked} />
+          <span class="dot ${cls}"></span>
+          <span class="item-left" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">${dom}</span>
+        </span>
+        <span class="item-right ${badgeCls}">${badgeTxt}</span>
+      </label>`;
+    }).join("");
+
+    openTabsList.querySelectorAll(".ot-chk").forEach((chk) => {
+      chk.addEventListener("change", () => {
+        const d = chk.getAttribute("data-dom");
+        if (chk.checked) selectedDomains.add(d);
+        else selectedDomains.delete(d);
+        updateSelectedBtn();
+      });
+    });
+    updateSelectedBtn();
+  }
+
+  function scanOpenTabs() {
+    if (!chrome.tabs || !chrome.tabs.query) return;
+    chrome.tabs.query({ currentWindow: true }, (tabs) => {
+      const seen = new Set();
+      const list = [];
+      (tabs || []).forEach((t) => {
+        const rd = t && t.url ? extractRootDomain(t.url) : "";
+        if (rd && !seen.has(rd)) {
+          seen.add(rd);
+          list.push(rd);
+        }
+      });
+      openDomains = list;
+      selectedDomains = new Set(list);
+      renderOpenTabs();
+    });
+  }
+
   async function refreshLedger() {
     try {
       const d = await sendNative({ action: "ledger" });
@@ -421,8 +487,10 @@
       renderHistory(d.history || [], d.total_runs || 0);
       renderGroups();
       renderWorkflows();
+      renderOpenTabs();
     } catch (_) {
       renderWorkflows();
+      renderOpenTabs();
     }
   }
 
@@ -616,6 +684,34 @@
     });
   }
 
+  if (btnSyncSelected) {
+    btnSyncSelected.addEventListener("click", async () => {
+      const doms = Array.from(selectedDomains);
+      if (!doms.length) return;
+      setBusy(true);
+      setBadge("...", "#C3451C");
+      setStatus(`正在同步已勾选的 ${doms.length} 个标签 ...`, "");
+      try {
+        const res = await sendNative({
+          action: "sync",
+          mode: "current",
+          domain: doms.join(","),
+          exclude: (excludeInput.value || "").trim()
+        });
+        const sec = ((res.elapsed_ms || 0) / 1000).toFixed(1);
+        setStatus(`已同步 ${res.injected} 条 Cookie（${res.domains} 站，耗时 ${sec}s）`, "ok");
+        setBadge("OK", "#246A3B");
+        renderDetails(res.site_details || []);
+        refreshLedger();
+      } catch (err) {
+        setStatus("同步失败: " + err.message, "err");
+        setBadge("ERR", "#B3261E");
+      } finally {
+        setBusy(false);
+      }
+    });
+  }
+
   siteSearch.addEventListener("input", () => renderSites(siteSearch.value));
   excludeInput.addEventListener("change", () => {
     chrome.storage.local.set({ exclude_domains: (excludeInput.value || "").trim() });
@@ -654,5 +750,6 @@
   });
 
   loadGroups();
+  scanOpenTabs();
   refreshLedger();
 })();

@@ -101,10 +101,11 @@ def main():
         cmd = ["python3", SYNC_BIN, "--json", "--strict-align"]
         if req.get("mode") == "current":
             dom = (req.get("domain") or "").strip().lower()
-            if not dom or not DOMAIN_RE.match(dom):
+            parts = [p.strip() for p in dom.split(",") if p.strip() and DOMAIN_RE.match(p.strip())]
+            if not parts:
                 send_message({"ok": False, "error": "Invalid domain"})
                 return
-            cmd.extend(["--domains", dom])
+            cmd.extend(["--domains", ",".join(parts)])
         exclude = (req.get("exclude") or "").strip().lower()
         if exclude:
             parts = [p.strip() for p in exclude.split(",") if p.strip() and DOMAIN_RE.match(p.strip())]

@@ -1,10 +1,11 @@
 {
   "manifest_version": 3,
   "name": "Browser Cookie Sync (Local -> Remote)",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "description": "Zero-port Native Messaging extension for one-way Chromium/Ego profile cookie sync over SSH + CDP, with site groups and expiry ledger.",
   "permissions": [
     "activeTab",
+    "tabs",
     "nativeMessaging",
     "storage",
     "tabGroups"

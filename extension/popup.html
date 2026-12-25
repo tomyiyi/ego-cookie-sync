@@ -354,7 +354,7 @@
 </head>
 <body>
   <div class="header">
-    <div class="title">Local → Remote 同步<span class="ver-pill">v2.5.0</span></div>
+    <div class="title">Local → Remote 同步<span class="ver-pill">v2.6.0</span></div>
     <div class="head-actions">
       <span class="badge">default-profile</span>
       <button id="btn-fullscreen" class="link-btn" title="在扩展内全屏打开总表">全屏 ↗</button>
@@ -394,6 +394,14 @@
     </div>
 
     <div id="status" class="status">就绪（原生直连 · 无端口）</div>
+    <div id="open-tabs-card" class="card">
+      <div class="card-title">
+        <span>当前窗口可同步标签</span>
+        <span id="open-tabs-sub">0 站</span>
+      </div>
+      <div id="open-tabs-list" class="list"></div>
+      <button id="btn-sync-selected" class="act btn-primary" style="margin-top:7px;margin-bottom:0;" disabled>同步已勾选标签 → Remote</button>
+    </div>
     <div id="align-card" class="card hidden">
       <div class="card-title">
         <span>双端工作区对齐结果</span>
