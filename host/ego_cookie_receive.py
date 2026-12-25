@@ -136,6 +136,39 @@ def clean_cookie(c):
     return out, root_domain(raw_dom)
 
 
+def reload_matching_tabs(cdp_base, target_domains, skip_tab_id=None):
+    reloaded = []
+    if not target_domains:
+        return reloaded
+    norm = {d.lower().lstrip(".") for d in target_domains if d}
+    try:
+        tabs = json.loads(urllib.request.urlopen(f"{cdp_base}/json/list", timeout=4).read().decode("utf-8"))
+    except Exception:
+        return reloaded
+    for t in tabs:
+        if t.get("type") != "page":
+            continue
+        if skip_tab_id and t.get("id") == skip_tab_id:
+            continue
+        ws_url = t.get("webSocketDebuggerUrl")
+        u = t.get("url") or ""
+        if not ws_url or not (u.startswith("http://") or u.startswith("https://")):
+            continue
+        host = urllib.parse.urlparse(u).hostname or ""
+        rd = root_domain(host)
+        if rd not in norm:
+            continue
+        try:
+            rws = SimpleWS(ws_url, timeout=6)
+            try:
+                rws.cdp_call(1, "Page.reload", {"ignoreCache": False})
+                reloaded.append(u[:120])
+            finally:
+                rws.close()
+        except Exception:
+            pass
+    return reloaded
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--profile", default="Default")
@@ -201,7 +234,9 @@ def main():
         except Exception:
             pass
 
-    print(json.dumps({"received": len(cleaned), "injected": injected, "failed": failed, "domains": domains, "per_domain": per_domain}))
+    synced_domains = {rd for rd, st in per_domain.items() if st.get("injected", 0) > 0}
+    reloaded_urls = reload_matching_tabs(cdp_base, synced_domains, skip_tab_id=tab_id)
+    print(json.dumps({"received": len(cleaned), "injected": injected, "failed": failed, "domains": domains, "per_domain": per_domain, "reloaded": len(reloaded_urls), "reloaded_urls": reloaded_urls[:10]}))
 
 
 if __name__ == "__main__":

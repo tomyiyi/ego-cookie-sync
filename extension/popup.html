@@ -354,7 +354,7 @@
 </head>
 <body>
   <div class="header">
-    <div class="title">Local → Remote 同步<span class="ver-pill">v2.7.0</span></div>
+    <div class="title">Local → Remote 同步<span class="ver-pill">v2.9.0</span></div>
     <div class="head-actions">
       <span class="badge">default-profile</span>
       <button id="btn-sidepanel" class="link-btn" title="常驻右侧侧边栏">侧栏</button>
@@ -379,21 +379,36 @@
   </div>
 
   <div id="pane-sync">
+    <div id="open-tabs-card" class="card" style="margin-bottom:8px;">
+      <div class="card-title" style="gap:6px;flex-wrap:wrap;">
+        <span>当前窗口标签 <strong id="open-tabs-sub">0 站</strong></span>
+        <span style="display:flex;gap:4px;">
+          <button id="btn-refresh-tabs" class="link-btn" style="font-size:10px;padding:1px 6px;" title="重新扫描当前窗口标签并刷新同步台账">↻ 刷新</button>
+          <button id="btn-select-needed" class="link-btn" style="font-size:10px;padding:1px 6px;" title="只勾选未同步或 7 天内快过期的标签">只选待同步</button>
+          <button id="btn-select-all" class="link-btn" style="font-size:10px;padding:1px 6px;" title="勾选全部当前标签">全选</button>
+        </span>
+      </div>
+      <div id="open-tabs-list" class="list" style="max-height:150px;"></div>
+      <button id="btn-sync-selected" class="act btn-primary" style="margin-top:7px;margin-bottom:0;" disabled>同步已勾选标签 → Remote</button>
+    </div>
+
     <div class="card">
       <div class="domain-row">
         <span>当前站点</span>
         <span id="current-domain" class="domain-name">识别中...</span>
       </div>
-      <button id="btn-align" class="act btn-align">对齐双端工作区（同步前预检）</button>
-      <div id="align-card" class="card hidden" style="margin:6px 0 8px;border-left:3px solid #246A3B;">
-        <div class="card-title">
-          <span>双端工作区对齐结果</span>
+      <button id="btn-sync-current" class="act btn-primary" disabled>同步当前网站 → Remote</button>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:7px;">
+        <button id="btn-align" class="act btn-align" style="margin-bottom:0;font-size:12px;padding:6px 8px;">对齐预检</button>
+        <button id="btn-sync-all" class="act btn-secondary" style="margin-bottom:0;font-size:12px;padding:6px 8px;">全量同步</button>
+      </div>
+      <div id="align-card" class="card hidden" style="margin:0 0 7px;padding:7px 9px;border-left:3px solid #246A3B;background:#FFFDF7;">
+        <div id="align-toggle" class="card-title" style="margin-bottom:0;cursor:pointer;" title="点击展开或收起详情">
+          <span id="align-summary" style="font-size:11px;">双端工作区对齐结果</span>
           <span id="align-badge" class="pill">-</span>
         </div>
-        <div id="align-body" class="align-grid"></div>
+        <div id="align-body" class="align-grid hidden" style="margin-top:6px;"></div>
       </div>
-      <button id="btn-sync-current" class="act btn-primary" disabled>同步当前网站 → Remote</button>
-      <button id="btn-sync-all" class="act btn-secondary">全量同步全部网站 → Remote</button>
       <button id="btn-check" class="act btn-ghost">检查远端状态</button>
       <div class="exclude-row">
         <span>排除域名</span>
@@ -402,14 +417,6 @@
     </div>
 
     <div id="status" class="status">就绪（原生直连 · 无端口）</div>
-    <div id="open-tabs-card" class="card">
-      <div class="card-title">
-        <span>当前窗口可同步标签</span>
-        <span id="open-tabs-sub">0 站</span>
-      </div>
-      <div id="open-tabs-list" class="list"></div>
-      <button id="btn-sync-selected" class="act btn-primary" style="margin-top:7px;margin-bottom:0;" disabled>同步已勾选标签 → Remote</button>
-    </div>
     <div id="pills" class="pills hidden"></div>
 
     <div id="details-card" class="card hidden">

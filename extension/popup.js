@@ -143,11 +143,16 @@
   const btnFullscreen = document.getElementById("btn-fullscreen");
   const excludeInput = document.getElementById("exclude-domains");
   const alignCard = document.getElementById("align-card");
+  const alignToggle = document.getElementById("align-toggle");
+  const alignSummary = document.getElementById("align-summary");
   const alignBadge = document.getElementById("align-badge");
   const alignBody = document.getElementById("align-body");
   const statusEl = document.getElementById("status");
   const openTabsSub = document.getElementById("open-tabs-sub");
   const openTabsList = document.getElementById("open-tabs-list");
+  const btnRefreshTabs = document.getElementById("btn-refresh-tabs");
+  const btnSelectNeeded = document.getElementById("btn-select-needed");
+  const btnSelectAll = document.getElementById("btn-select-all");
   const btnSyncSelected = document.getElementById("btn-sync-selected");
   const bannerEl = document.getElementById("action-banner");
   const bannerIcon = document.getElementById("banner-icon");
@@ -441,17 +446,13 @@
 
   function renderOpenTabs() {
     if (!openTabsList || !openTabsSub) return;
-    openTabsSub.textContent = `${openDomains.length} 站`;
-    if (!openDomains.length) {
-      openTabsList.innerHTML = '<div class="item"><span class="item-left">当前窗口暂无可同步的网页标签</span></div>';
-      updateSelectedBtn();
-      return;
-    }
-    openTabsList.innerHTML = openDomains.map((dom) => {
+    let needCount = 0;
+    const rows = openDomains.map((dom) => {
       const found = cachedSites.find((s) => s.domain === dom);
       const cls = !found ? "" : ((!found.session_only && found.days_left !== null && found.days_left <= 7) ? "warn" : "on");
+      if (cls !== "on") needCount += 1;
       const badgeTxt = !found ? "未同步" : (found.session_only ? "会话" : `已同步 · 剩${found.days_left}天`);
-      const badgeCls = !found ? "" : (cls === "warn" ? "warn" : "ok");
+      const badgeCls = !found ? "warn" : (cls === "warn" ? "warn" : "ok");
       const checked = selectedDomains.has(dom) ? "checked" : "";
       return `<label class="item" style="cursor:pointer;gap:6px;">
         <span style="display:flex;align-items:center;gap:6px;min-width:0;">
@@ -461,7 +462,14 @@
         </span>
         <span class="item-right ${badgeCls}">${badgeTxt}</span>
       </label>`;
-    }).join("");
+    });
+    openTabsSub.textContent = needCount > 0 ? `${openDomains.length} 站 · ${needCount} 待同步` : `${openDomains.length} 站 · 已齐`;
+    if (!openDomains.length) {
+      openTabsList.innerHTML = '<div class="item"><span class="item-left">当前窗口暂无可同步的网页标签</span></div>';
+      updateSelectedBtn();
+      return;
+    }
+    openTabsList.innerHTML = rows.join("");
 
     openTabsList.querySelectorAll(".ot-chk").forEach((chk) => {
       chk.addEventListener("change", () => {
@@ -534,6 +542,10 @@
     const src = res.source || {};
     const tgt = res.target || {};
     const diff = res.diff || {};
+    if (alignSummary) {
+      alignSummary.textContent = `${src.profile || "源"} ↔ ${tgt.profile || "目标"} · 待新增 ${diff.only_source_count || 0}（点此展开）`;
+    }
+    alignCard.style.borderLeftColor = res.aligned ? "#246A3B" : "#B3261E";
     const gText = res.google_auth_aligned ? "双端已登录" : `源:${src.google_auth ? "有" : "无"} / 目标:${tgt.google_auth ? "有" : "无"}`;
     const vText = res.version_major_match ? "主版本一致" : "主版本差异";
     alignBody.innerHTML = [
@@ -603,7 +615,7 @@
     setBusy(true);
     setStatus("正在检查远端状态 ...", "");
     try {
-      const res = await sendNative({ action: "check" });
+      const res = await sendNative({ action: "check" }, 45000);
       const sites = res.sites || {};
       const names = ["mira", "juejin", "zhihu", "bilibili", "x"];
       pillsEl.classList.remove("hidden");
@@ -737,6 +749,39 @@
       } finally {
         btnSyncCli.disabled = false;
       }
+    });
+  }
+
+  if (alignToggle) {
+    alignToggle.addEventListener("click", () => {
+      if (alignBody) alignBody.classList.toggle("hidden");
+    });
+  }
+
+  if (btnRefreshTabs) {
+    btnRefreshTabs.addEventListener("click", async () => {
+      btnRefreshTabs.textContent = "扫描中…";
+      scanOpenTabs();
+      await refreshLedger();
+      const need = openDomains.filter((d) => siteStatusClass(d) !== "on").length;
+      updateBanner("ok", `已刷新 ${openDomains.length} 个标签 · ${need} 站待同步`);
+      btnRefreshTabs.textContent = "↻ 刷新";
+    });
+  }
+
+  if (btnSelectNeeded) {
+    btnSelectNeeded.addEventListener("click", () => {
+      const needed = openDomains.filter((d) => siteStatusClass(d) !== "on");
+      selectedDomains = new Set(needed);
+      renderOpenTabs();
+      updateBanner(needed.length ? "run" : "ok", needed.length ? `已勾选 ${needed.length} 个待同步标签` : "当前标签均已同步");
+    });
+  }
+
+  if (btnSelectAll) {
+    btnSelectAll.addEventListener("click", () => {
+      selectedDomains = new Set(openDomains);
+      renderOpenTabs();
     });
   }
 

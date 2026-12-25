@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Browser Cookie Sync (Local -> Remote)",
-  "version": "2.7.0",
+  "version": "2.9.0",
   "description": "Zero-port MV3 extension for one-way Chromium/Ego cookie sync over SSH + CDP, with side panel, open-tabs checklist, alignment check, expiry badge alarms, workflows, and ledger.",
   "permissions": [
     "activeTab",
