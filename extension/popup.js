@@ -204,9 +204,19 @@
     }
   }
 
-  function sendNative(payload) {
+  function sendNative(payload, timeoutMs = 15000) {
     return new Promise((resolve, reject) => {
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          reject(new Error(`请求超时（>${Math.round(timeoutMs / 1000)}s），请重试或检查 Remote SSH`));
+        }
+      }, timeoutMs);
       chrome.runtime.sendNativeMessage(HOST_NAME, payload, (resp) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
         if (chrome.runtime.lastError) {
           reject(new Error(chrome.runtime.lastError.message));
           return;

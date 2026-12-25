@@ -354,7 +354,7 @@
 </head>
 <body>
   <div class="header">
-    <div class="title">Local → Remote 同步<span class="ver-pill">v2.6.0</span></div>
+    <div class="title">Local → Remote 同步<span class="ver-pill">v2.6.1</span></div>
     <div class="head-actions">
       <span class="badge">default-profile</span>
       <button id="btn-fullscreen" class="link-btn" title="在扩展内全屏打开总表">全屏 ↗</button>
@@ -384,6 +384,13 @@
         <span id="current-domain" class="domain-name">识别中...</span>
       </div>
       <button id="btn-align" class="act btn-align">对齐双端工作区（同步前预检）</button>
+      <div id="align-card" class="card hidden" style="margin:6px 0 8px;border-left:3px solid #246A3B;">
+        <div class="card-title">
+          <span>双端工作区对齐结果</span>
+          <span id="align-badge" class="pill">-</span>
+        </div>
+        <div id="align-body" class="align-grid"></div>
+      </div>
       <button id="btn-sync-current" class="act btn-primary" disabled>同步当前网站 → Remote</button>
       <button id="btn-sync-all" class="act btn-secondary">全量同步全部网站 → Remote</button>
       <button id="btn-check" class="act btn-ghost">检查远端状态</button>
@@ -401,13 +408,6 @@
       </div>
       <div id="open-tabs-list" class="list"></div>
       <button id="btn-sync-selected" class="act btn-primary" style="margin-top:7px;margin-bottom:0;" disabled>同步已勾选标签 → Remote</button>
-    </div>
-    <div id="align-card" class="card hidden">
-      <div class="card-title">
-        <span>双端工作区对齐结果</span>
-        <span id="align-badge" class="pill">-</span>
-      </div>
-      <div id="align-body" class="align-grid"></div>
     </div>
     <div id="pills" class="pills hidden"></div>
 
