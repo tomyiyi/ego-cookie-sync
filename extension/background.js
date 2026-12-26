@@ -48,7 +48,11 @@ async function refreshExpiryBadge() {
   try {
     const d = await sendNative({ action: "ledger" });
     const exp = Number(d.expiring_soon || 0);
-    setBadge(exp > 0 ? String(exp) : "", exp > 0 ? "#C3451C" : "#246A3B");
+    if (exp > 0) {
+      setBadge(String(exp), "#C3451C");
+    } else {
+      setBadge("", "#246A3B");
+    }
   } catch (_) {
     setBadge("!", "#B3261E");
   }
@@ -79,10 +83,12 @@ chrome.commands.onCommand.addListener(async (command) => {
     setBadge("...", "#C3451C");
     const res = await sendNative({ action: "sync", mode: "current", domain: dom });
     setBadge("OK", "#246A3B");
+    const lsPart = res.ls_origins ? ` + ${res.ls_origins} 站本地存储` : "";
+    const failed = (res.verify_failed || []).filter(Boolean);
     chrome.storage.local.set({
       last_banner: {
         state: "ok",
-        text: `快捷键已同步 ${dom} (${res.injected} 条)`,
+        text: `快捷键已同步 ${dom} (${res.injected} 条 Cookie${lsPart})${failed.length ? " · ⚠ 未登录: " + failed.join(", ") : ""}`,
         ts: new Date().toTimeString().slice(0, 8)
       }
     });

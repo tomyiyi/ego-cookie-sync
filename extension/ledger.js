@@ -1,5 +1,5 @@
 (function () {
-  const HOST_NAME = "com.ego_cookie_sync";
+  const HOST_NAME = "com.tom.ego_sync";
   const btnSync = document.getElementById("btn-sync-now");
   const searchEl = document.getElementById("site-search");
   const siteTbody = document.getElementById("site-tbody");

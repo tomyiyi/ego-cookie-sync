@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Browser Cookie Sync (Local -> Remote)",
-  "version": "2.9.0",
-  "description": "Zero-port MV3 extension for one-way Chromium/Ego cookie sync over SSH + CDP, with side panel, open-tabs checklist, alignment check, expiry badge alarms, workflows, and ledger.",
+  "name": "Ego → 黑苹果 同步",
+  "version": "2.9.1",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAm3mxFi7sdXqL+KoJ9HWxk+Bbh5EqFngi37Kep9CsgFkRrnK/Jdqmn6KDe4tP3CXLZ3qZk51fjtUBslqhbQ2TRPtvp2XShIJ3zowC5JdKnHPA2D+TFOc1SSZJ4uLveUm9eM6HzwjcJAUks98+2wrFlXoPAbammWiEAxvcyopN9jzABmGsbnKVy++2vS6mNDvF7FfrcvpuPs41k+EQd/OC6zlB20zyPnd0gOpR537edmmX5LJbkGw4cPnoK5wFGkZs4JqKexoLofgVwX3omEakKVoAM0sXxa1TLuIwxaGTf+tWQ4DGroexGK7LHsuX4k+Btne3dTEMEocxy05K7ZQvLwIDAQAB",
+  "description": "纯扩展原生版：Cookie + 本地存储同步、侧边栏常驻、多标签勾选同步、对齐预检、登录态体检、过期角标提醒、工作流与总表",
   "permissions": [
     "activeTab",
     "tabs",
@@ -24,12 +25,12 @@
         "default": "Alt+Shift+S",
         "mac": "Command+Shift+S"
       },
-      "description": "Sync active site cookies to remote browser"
+      "description": "一键同步当前网页到黑苹果"
     }
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Browser Cookie Sync",
+    "default_title": "Ego → 黑苹果 同步",
     "default_icon": {
       "48": "icon-48.png",
       "128": "icon-128.png"

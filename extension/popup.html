@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <title>Local → Remote 同步</title>
+  <title>Ego → 黑苹果 同步</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -354,9 +354,9 @@
 </head>
 <body>
   <div class="header">
-    <div class="title">Local → Remote 同步<span class="ver-pill">v2.9.0</span></div>
+    <div class="title">Ego → 黑苹果 同步<span class="ver-pill">v2.9.1</span></div>
     <div class="head-actions">
-      <span class="badge">default-profile</span>
+      <span class="badge">source</span>
       <button id="btn-sidepanel" class="link-btn" title="常驻右侧侧边栏">侧栏</button>
       <button id="btn-fullscreen" class="link-btn" title="在扩展内全屏打开总表">全屏 ↗</button>
     </div>
@@ -384,12 +384,13 @@
         <span>当前窗口标签 <strong id="open-tabs-sub">0 站</strong></span>
         <span style="display:flex;gap:4px;">
           <button id="btn-refresh-tabs" class="link-btn" style="font-size:10px;padding:1px 6px;" title="重新扫描当前窗口标签并刷新同步台账">↻ 刷新</button>
+          <button id="btn-check-remote-tabs" class="link-btn" style="font-size:10px;padding:1px 6px;border-color:#246A3B;color:#246A3B;" title="实时 SSH 核对黑苹果 Profile 12 到底有没有这些站点">查黑苹果</button>
           <button id="btn-select-needed" class="link-btn" style="font-size:10px;padding:1px 6px;" title="只勾选未同步或 7 天内快过期的标签">只选待同步</button>
           <button id="btn-select-all" class="link-btn" style="font-size:10px;padding:1px 6px;" title="勾选全部当前标签">全选</button>
         </span>
       </div>
       <div id="open-tabs-list" class="list" style="max-height:150px;"></div>
-      <button id="btn-sync-selected" class="act btn-primary" style="margin-top:7px;margin-bottom:0;" disabled>同步已勾选标签 → Remote</button>
+      <button id="btn-sync-selected" class="act btn-primary" style="margin-top:7px;margin-bottom:0;" disabled>同步已勾选标签 → 黑苹果</button>
     </div>
 
     <div class="card">
@@ -397,7 +398,7 @@
         <span>当前站点</span>
         <span id="current-domain" class="domain-name">识别中...</span>
       </div>
-      <button id="btn-sync-current" class="act btn-primary" disabled>同步当前网站 → Remote</button>
+      <button id="btn-sync-current" class="act btn-primary" disabled>同步当前网站 → 黑苹果</button>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:7px;">
         <button id="btn-align" class="act btn-align" style="margin-bottom:0;font-size:12px;padding:6px 8px;">对齐预检</button>
         <button id="btn-sync-all" class="act btn-secondary" style="margin-bottom:0;font-size:12px;padding:6px 8px;">全量同步</button>
@@ -409,7 +410,7 @@
         </div>
         <div id="align-body" class="align-grid hidden" style="margin-top:6px;"></div>
       </div>
-      <button id="btn-check" class="act btn-ghost">检查远端状态</button>
+      <button id="btn-check" class="act btn-ghost">检查黑苹果登录态</button>
       <div class="exclude-row">
         <span>排除域名</span>
         <input id="exclude-domains" type="text" placeholder="如 localhost,bank.com" />
@@ -453,8 +454,8 @@
   </div>
 
   <div id="pane-workflows" class="hidden">
-    <button id="btn-sync-cli" class="act btn-align" style="margin-bottom:7px;">同步 CLI 凭据 (0600) & 非敏感台账 → Remote</button>
-    <div id="wf-status" class="status" style="margin-bottom:8px;">优先 API，次选 MCP，最后走 Cookie+CDP（密钥不入共享盘）</div>
+    <button id="btn-sync-cli" class="act btn-align" style="margin-bottom:7px;">同步 CLI 凭据 (0600) & 3TB 台账 → 黑苹果</button>
+    <div id="wf-status" class="status" style="margin-bottom:8px;">优先 API，次选 MCP，最后走 Cookie+CDP（密钥不入 3TB）</div>
     <div id="workflows-wrap"></div>
   </div>
 

@@ -1,5 +1,5 @@
 (function () {
-  const HOST_NAME = "com.ego_cookie_sync";
+  const HOST_NAME = "com.tom.ego_sync";
 
   const DEFAULT_GROUPS = [
     {
@@ -124,13 +124,13 @@
       snippet: '{\n  "bilibili": {\n    "command": "uv",\n    "args": ["run", "bilibili.py"]\n  }\n}'
     },
     {
-      name: "X / Web Apps",
+      name: "X / Mira / Superteam",
       domain: "x.com",
       mode: "Cookie+CDP",
       modeCls: "",
       repo: "ego-cookie-sync",
       desc: "无稳定公开写 API，统一通过本扩展单向同步 + CDP 巡检",
-      snippet: "python3 ego_sync_cookies.py --strict-align --json"
+      snippet: "ego-sync-cookies --strict-align --json"
     }
   ];
 
@@ -151,6 +151,7 @@
   const openTabsSub = document.getElementById("open-tabs-sub");
   const openTabsList = document.getElementById("open-tabs-list");
   const btnRefreshTabs = document.getElementById("btn-refresh-tabs");
+  const btnCheckRemoteTabs = document.getElementById("btn-check-remote-tabs");
   const btnSelectNeeded = document.getElementById("btn-select-needed");
   const btnSelectAll = document.getElementById("btn-select-all");
   const btnSyncSelected = document.getElementById("btn-sync-selected");
@@ -185,6 +186,7 @@
 
   let activeRootDomain = "";
   let cachedSites = [];
+  let remoteTabState = {};
   let openDomains = [];
   let selectedDomains = new Set();
   let siteGroups = JSON.parse(JSON.stringify(DEFAULT_GROUPS));
@@ -218,7 +220,7 @@
       const timer = setTimeout(() => {
         if (!settled) {
           settled = true;
-          reject(new Error(`请求超时（>${Math.round(timeoutMs / 1000)}s），请重试或检查 Remote SSH`));
+          reject(new Error(`请求超时（>${Math.round(timeoutMs / 1000)}s），请重试或检查黑苹果 SSH`));
         }
       }, timeoutMs);
       chrome.runtime.sendNativeMessage(HOST_NAME, payload, (resp) => {
@@ -354,6 +356,15 @@
     });
   }
 
+  function syncSummaryText(res) {
+    const sec = ((res.elapsed_ms || 0) / 1000).toFixed(1);
+    const lsOrigins = Number(res.ls_origins || 0);
+    const lsPart = lsOrigins > 0 ? ` + ${lsOrigins} 个站点的本地存储` : "";
+    const base = `已同步 ${res.injected} 条 Cookie${lsPart}（${res.domains} 站，耗时 ${sec}s）`;
+    const failed = (res.verify_failed || []).filter(Boolean);
+    return failed.length ? `${base} · ⚠ 登录态未通过: ${failed.join(", ")}` : base;
+  }
+
   function renderDetails(details) {
     if (!details || !details.length) {
       detailsCard.classList.add("hidden");
@@ -364,7 +375,9 @@
     detailsList.innerHTML = details.map((s) => {
       const exp = s.session_only ? "仅本次会话" : `${s.expires_str} (剩${s.days_left}天)`;
       const cls = !s.session_only && s.days_left !== null && s.days_left <= 7 ? "warn" : "ok";
-      return `<div class="item"><span class="item-left">${s.domain} (${s.injected})</span><span class="item-right ${cls}">${exp}</span></div>`;
+      const ls = s.localstorage_keys ? ` · 本地存储 ${s.localstorage_keys} 项` : "";
+      const login = s.login_ok === true ? " · 登录✓" : (s.login_ok === false ? " · ⚠ 未登录" : "");
+      return `<div class="item"><span class="item-left">${s.domain} (${s.injected}${ls})</span><span class="item-right ${cls}">${exp}${login}</span></div>`;
     }).join("");
   }
 
@@ -440,7 +453,7 @@
   function updateSelectedBtn() {
     if (!btnSyncSelected) return;
     const n = selectedDomains.size;
-    btnSyncSelected.textContent = n > 0 ? `同步已勾选标签 (${n} 站) → Remote` : "请先勾选要同步的标签";
+    btnSyncSelected.textContent = n > 0 ? `同步已勾选标签 (${n} 站) → 黑苹果` : "请先勾选要同步的标签";
     btnSyncSelected.disabled = n === 0;
   }
 
@@ -448,11 +461,27 @@
     if (!openTabsList || !openTabsSub) return;
     let needCount = 0;
     const rows = openDomains.map((dom) => {
+      const rem = remoteTabState[dom];
       const found = cachedSites.find((s) => s.domain === dom);
-      const cls = !found ? "" : ((!found.session_only && found.days_left !== null && found.days_left <= 7) ? "warn" : "on");
+      let cls = "";
+      let badgeTxt = "未同步";
+      let badgeCls = "warn";
+      if (rem) {
+        if (rem.present) {
+          cls = (rem.days_left !== null && rem.days_left <= 7) ? "warn" : "on";
+          badgeTxt = rem.days_left !== null ? `黑苹果有 ✓ · ${rem.count}条/${rem.days_left}天` : `黑苹果有 ✓ · ${rem.count}条`;
+          badgeCls = cls === "warn" ? "warn" : "ok";
+        } else {
+          cls = "";
+          badgeTxt = "黑苹果无 ✗";
+          badgeCls = "warn";
+        }
+      } else if (found) {
+        cls = (!found.session_only && found.days_left !== null && found.days_left <= 7) ? "warn" : "on";
+        badgeTxt = found.session_only ? "会话" : `已同步 · 剩${found.days_left}天`;
+        badgeCls = cls === "warn" ? "warn" : "ok";
+      }
       if (cls !== "on") needCount += 1;
-      const badgeTxt = !found ? "未同步" : (found.session_only ? "会话" : `已同步 · 剩${found.days_left}天`);
-      const badgeCls = !found ? "warn" : (cls === "warn" ? "warn" : "ok");
       const checked = selectedDomains.has(dom) ? "checked" : "";
       return `<label class="item" style="cursor:pointer;gap:6px;">
         <span style="display:flex;align-items:center;gap:6px;min-width:0;">
@@ -549,8 +578,8 @@
     const gText = res.google_auth_aligned ? "双端已登录" : `源:${src.google_auth ? "有" : "无"} / 目标:${tgt.google_auth ? "有" : "无"}`;
     const vText = res.version_major_match ? "主版本一致" : "主版本差异";
     alignBody.innerHTML = [
-      `<div class="align-cell"><div class="k">源端 (Local)</div><div class="v">${src.profile || "-"} (${src.name || "未知"})</div></div>`,
-      `<div class="align-cell"><div class="k">目标端 (Remote)</div><div class="v">${tgt.profile || "-"} (${tgt.name || "未知"})</div></div>`,
+      `<div class="align-cell"><div class="k">源端 (M5)</div><div class="v">${src.profile || "-"} (${src.name || "未知"})</div></div>`,
+      `<div class="align-cell"><div class="k">目标端 (黑苹果)</div><div class="v">${tgt.profile || "-"} (${tgt.name || "未知"})</div></div>`,
       `<div class="align-cell"><div class="k">Google 登录态</div><div class="v">${gText}</div></div>`,
       `<div class="align-cell"><div class="k">浏览器版本</div><div class="v">${vText}</div></div>`,
       `<div class="check-row">` +
@@ -599,9 +628,8 @@
         mode,
         domain: mode === "current" ? activeRootDomain : "",
         exclude: (excludeInput.value || "").trim()
-      });
-      const sec = ((res.elapsed_ms || 0) / 1000).toFixed(1);
-      setStatus(`已同步 ${res.injected} 条 Cookie（${res.domains} 站，耗时 ${sec}s）`, "ok");
+      }, 120000);
+      setStatus(syncSummaryText(res), "ok");
       renderDetails(res.site_details || []);
       refreshLedger();
     } catch (err) {
@@ -613,7 +641,7 @@
 
   async function doCheck() {
     setBusy(true);
-    setStatus("正在检查远端状态 ...", "");
+    setStatus("正在检查黑苹果登录态 ...", "");
     try {
       const res = await sendNative({ action: "check" }, 45000);
       const sites = res.sites || {};
@@ -731,15 +759,15 @@
       btnSyncCli.disabled = true;
       if (wfStatusEl) {
         wfStatusEl.className = "status";
-        wfStatusEl.textContent = "正在安全同步 0600 凭据与非敏感台账 ...";
+        wfStatusEl.textContent = "正在安全同步 0600 凭据与 3TB 非敏感台账 ...";
       }
       try {
         const res = await sendNative({ action: "sync_cli" });
         const sc = (res.synced || []).length;
-        const mc = (res.mirrored_shared || res.mirrored_3tb || []).length;
+        const mc = (res.mirrored_3tb || []).length;
         if (wfStatusEl) {
           wfStatusEl.className = "status ok";
-          wfStatusEl.textContent = `已同步 ${sc} 份 0600 凭据 · 镜像 ${mc} 份台账`;
+          wfStatusEl.textContent = `已同步 ${sc} 份 0600 凭据 · 3TB 镜像 ${mc} 份台账`;
         }
       } catch (err) {
         if (wfStatusEl) {
@@ -766,6 +794,32 @@
       const need = openDomains.filter((d) => siteStatusClass(d) !== "on").length;
       updateBanner("ok", `已刷新 ${openDomains.length} 个标签 · ${need} 站待同步`);
       btnRefreshTabs.textContent = "↻ 刷新";
+    });
+  }
+
+  if (btnCheckRemoteTabs) {
+    btnCheckRemoteTabs.addEventListener("click", async () => {
+      if (!openDomains.length) scanOpenTabs();
+      if (!openDomains.length) {
+        updateBanner("err", "当前窗口没有可核对的网页标签");
+        return;
+      }
+      btnCheckRemoteTabs.disabled = true;
+      btnCheckRemoteTabs.textContent = "核对中…";
+      updateBanner("run", `正在实测黑苹果 Profile 12 的 ${openDomains.length} 个站点 ...`);
+      try {
+        const res = await sendNative({ action: "check_domains", domains: openDomains }, 30000);
+        remoteTabState = res.results || {};
+        const missing = openDomains.filter((d) => !(remoteTabState[d] && remoteTabState[d].present));
+        if (missing.length) selectedDomains = new Set(missing);
+        renderOpenTabs();
+        updateBanner("ok", `黑苹果实测：${res.present} 站已有 / ${res.missing} 站缺失`);
+      } catch (err) {
+        updateBanner("err", "查黑苹果失败: " + err.message);
+      } finally {
+        btnCheckRemoteTabs.disabled = false;
+        btnCheckRemoteTabs.textContent = "查黑苹果";
+      }
     });
   }
 
@@ -798,9 +852,8 @@
           mode: "current",
           domain: doms.join(","),
           exclude: (excludeInput.value || "").trim()
-        });
-        const sec = ((res.elapsed_ms || 0) / 1000).toFixed(1);
-        setStatus(`已同步 ${res.injected} 条 Cookie（${res.domains} 站，耗时 ${sec}s）`, "ok");
+        }, 120000);
+        setStatus(syncSummaryText(res), "ok");
         setBadge("OK", "#246A3B");
         renderDetails(res.site_details || []);
         refreshLedger();
@@ -842,7 +895,7 @@
     activeRootDomain = tab && tab.url ? extractRootDomain(tab.url) : "";
     if (activeRootDomain) {
       domainEl.textContent = activeRootDomain;
-      btnCurrent.textContent = `同步 ${activeRootDomain} → Remote`;
+      btnCurrent.textContent = `同步 ${activeRootDomain} → 黑苹果`;
       btnCurrent.disabled = false;
     } else {
       domainEl.textContent = "非网页标签";
